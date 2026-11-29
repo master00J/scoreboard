@@ -11,6 +11,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import { CLUB_FONT_STACK } from "@/lib/club-brand/font";
+import { mediaUrl } from "@/lib/media-url";
 import type { Player, Team } from "@/lib/types";
 
 export const RAFC_RED = "#C10503";
@@ -246,6 +247,29 @@ function SubstitutionIntro({ word }: { word: string }) {
   );
 }
 
+/**
+ * Wat er groot boven de naam staat: de wisselafbeelding van de speler (Setup → Wissel afbeeldingen)
+ * als die er is, anders het rugnummer. De afbeelding neemt de plek en de hoogte van het nummer in.
+ */
+function PlayerFace({ player, color }: { player: Player; color: string }) {
+  const src = player.subImagePath ? mediaUrl(player.subImagePath) : "";
+  if (src) {
+    return (
+      <img
+        src={src}
+        alt=""
+        className="block object-contain"
+        style={{ width: cw(720), height: ch(530), objectPosition: "center bottom" }}
+      />
+    );
+  }
+  return (
+    <span className="leading-none" style={{ fontSize: cw(470), fontWeight: 900, color }}>
+      {player.number}
+    </span>
+  );
+}
+
 /** Rugnummer en naam die vanuit een vage, iets grotere versie scherp op hun plaats komen. */
 const zoomIn = {
   initial: { opacity: 0, scale: 1.25, filter: "blur(26px)" },
@@ -254,7 +278,7 @@ const zoomIn = {
 };
 
 /** Hoe lang het woord duurt voor de spelers verschijnen. */
-const SUB_INTRO_MS = INTRO.end * 1000;
+export const RAFC_SUB_INTRO_MS = INTRO.end * 1000;
 /** Totale duur van een wissel op het scherm, zoals hun video (7,8 s). */
 export const RAFC_SUBSTITUTION_MS = 7800;
 
@@ -262,17 +286,23 @@ export const RAFC_SUBSTITUTION_MS = 7800;
 export function RafcSubstitution({
   playerIn,
   playerOut,
+  showIntro = true,
 }: {
   team: Team | null;
   playerIn: Player | null;
   playerOut: Player | null;
   minute: number;
   showMinute?: boolean;
+  /** Bij meerdere wissels na elkaar toont alleen de eerste het woord; de rest meteen de spelers. */
+  showIntro?: boolean;
 }) {
-  const [intro, setIntro] = useState(true);
+  const [intro, setIntro] = useState(showIntro);
   useEffect(() => {
-    const id = window.setTimeout(() => setIntro(false), SUB_INTRO_MS);
+    if (!intro) return;
+    const id = window.setTimeout(() => setIntro(false), RAFC_SUB_INTRO_MS);
     return () => window.clearTimeout(id);
+    // Alleen bij het verschijnen: de intro loopt één keer.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const outName = shirtName(playerOut);
   const inName = shirtName(playerIn);
@@ -286,9 +316,7 @@ export function RafcSubstitution({
             {playerOut ? (
               <motion.div className="absolute inset-0" {...zoomIn}>
                 <At x={459} y={451}>
-                  <span className="leading-none" style={{ fontSize: cw(470), fontWeight: 900, color: RAFC_DARK_RED }}>
-                    {playerOut.number}
-                  </span>
+                  <PlayerFace player={playerOut} color={RAFC_DARK_RED} />
                 </At>
                 <At x={459} y={765}>
                   <span className="leading-none" style={{ fontSize: cw(nameFontPx(outName, 95, 10)), fontWeight: 400, color: RAFC_DARK_RED }}>
@@ -312,9 +340,7 @@ export function RafcSubstitution({
                   </span>
                 </At>
                 <At x={1459} y={451}>
-                  <span className="leading-none text-white" style={{ fontSize: cw(470), fontWeight: 900 }}>
-                    {playerIn.number}
-                  </span>
+                  <PlayerFace player={playerIn} color="#ffffff" />
                 </At>
                 <At x={1459} y={765}>
                   <span className="leading-none text-white" style={{ fontSize: cw(nameFontPx(inName, 95, 10)), fontWeight: 800 }}>

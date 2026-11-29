@@ -2,7 +2,7 @@
 
 import { CLUB_BRAND } from "@/lib/club-brand";
 import { ensureClubFont } from "@/lib/club-brand/font";
-import { RAFC_SUBSTITUTION_MS, RafcCard, RafcSubstitution } from "./_modes/rafc/rafc-visuals";
+import { RAFC_SUB_INTRO_MS, RAFC_SUBSTITUTION_MS, RafcCard, RafcSubstitution } from "./_modes/rafc/rafc-visuals";
 import { setDisplayMediaCopies } from "@/lib/display-copy";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
@@ -15,7 +15,7 @@ import { displayModeToShow, spreadShowsMedia } from "@/lib/display-handover";
 import { DisplayMediaStage } from "@/components/display-media-stage";
 import { DisplayVideo } from "@/components/display-video";
 import { DISPLAY_COVER_MEDIA_STYLE } from "@/lib/display-cover-media-style";
-import { overlayEpisodeKey } from "@/lib/display-guards";
+import { overlayEpisodeKey, substitutionSeriesFirstKey } from "@/lib/display-guards";
 import { AnimatePresence } from "framer-motion";
 import { ScaleContainer } from "@/components/scale-container";
 import { useSocketSync, sendCommand, onDisplayHorn } from "@/lib/use-socket";
@@ -641,6 +641,11 @@ export default function DisplayPage({ embedInControl = false }: { embedInControl
   }, [match, prematchClock]);
 
   const overlayEpisode = overlayEpisodeKey(state, { home: match?.homeScore, away: match?.awayScore });
+  /** Meerdere wissels na elkaar: alleen de eerste toont de intro, de rest meteen de spelers. */
+  const subKey = `${state?.activeSubOutId ?? ""}-${state?.activeSubInId ?? ""}`;
+  const subSeriesFirstKeyRef = useRef<string | null>(null);
+  subSeriesFirstKeyRef.current = substitutionSeriesFirstKey(subSeriesFirstKeyRef.current, state?.mode, subKey);
+  const subShowsIntro = subSeriesFirstKeyRef.current === subKey;
   useEffect(() => {
     if (!state) return;
     /** GOAL_PLAYER_VIDEO: gebruik de echte clipduur (+klein eindbufferke) i.p.v. lange default. */
@@ -653,7 +658,10 @@ export default function DisplayPage({ embedInControl = false }: { embedInControl
       GOAL: { ms: 8000, next: liveReturnMode },
       GOAL_PLAYER_VIDEO: { ms: playerVideoMs, next: liveReturnMode },
       // Clubstijl RAFC: zo lang als hun wisselvideo (woord + spelers).
-      SUBSTITUTION: { ms: rafcStyle ? RAFC_SUBSTITUTION_MS : 6000, next: liveReturnMode },
+      SUBSTITUTION: {
+        ms: rafcStyle ? RAFC_SUBSTITUTION_MS - (subShowsIntro ? 0 : RAFC_SUB_INTRO_MS) : 6000,
+        next: liveReturnMode,
+      },
       CARD: { ms: 5000, next: liveReturnMode },
       HALFTIME: { ms: 10000, next: liveReturnMode },
       FULLTIME: { ms: 15000, next: liveReturnMode },
@@ -2064,6 +2072,7 @@ export default function DisplayPage({ embedInControl = false }: { embedInControl
             team={subTeam}
             playerIn={subIn}
             playerOut={subOut}
+            showIntro={subShowsIntro}
             minute={currentMinute}
             showMinute={sportHasMainClock(match.sport)}
           />
