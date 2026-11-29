@@ -707,7 +707,7 @@ function SubPicker({
               className="mr-auto"
               onClick={() => onRequestLineup()}
             >
-              {t("matchLive.lineup")}â€¦
+              {t("matchLive.lineup")}…
             </Button>
           )}
           <Button variant="outline" onClick={onClose}>
