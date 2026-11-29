@@ -27,6 +27,12 @@ import { getSportProfile, sportMaxPeriod } from "@/lib/sports";
 import { applyLivePeriod, applyLivePhase } from "@/lib/live-phase-commands";
 import { tPeriodButton } from "@/lib/i18n/t-sport";
 import {
+  clampManualMediaHoldMinutes,
+  manualMediaHoldSeconds,
+  parseManualMediaHoldChoice,
+  type ManualMediaHoldChoice,
+} from "@/lib/manual-media-hold";
+import {
   MAX_QUICK_MEDIA_BUTTON_LABEL_LENGTH,
   normalizeQuickMediaButtonLabel,
   quickMediaButtonLabel,
@@ -43,6 +49,8 @@ import {
 } from "lucide-react";
 
 const QUICK_MEDIA_FAVORITES_KEY = "stadium-quick-media-favorites-v1";
+/** Hoe lang een snelle knop speelt (één keer, tot stop, een tijd lang): een keuze per regie-pc. */
+const QUICK_MEDIA_HOLD_KEY = "stadium-quick-media-hold-v1";
 let quickMediaResumeMode: DisplayModeT = "MATCH";
 let quickMediaAutoReturnTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -113,6 +121,27 @@ export function DisplayControlPanel({ activeMatch }: { activeMatch: Match | null
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [pickingLocalMedia, setPickingLocalMedia] = useState(false);
   const [quickImageDurationSec, setQuickImageDurationSec] = useState(10);
+  const [holdChoice, setHoldChoice] = useState<ManualMediaHoldChoice>({ kind: "once" });
+  /** Laatst gekozen minuten, ook als de operator even naar "één keer" terugging. */
+  const [holdMinutes, setHoldMinutes] = useState(5);
+  useEffect(() => {
+    try {
+      const saved = parseManualMediaHoldChoice(JSON.parse(window.localStorage.getItem(QUICK_MEDIA_HOLD_KEY) ?? "null"));
+      setHoldChoice(saved);
+      if (saved.kind === "timed") setHoldMinutes(saved.minutes);
+    } catch {
+      // Geen bewaarde keuze: één keer afspelen, zoals altijd.
+    }
+  }, []);
+  const chooseHold = (next: ManualMediaHoldChoice) => {
+    setHoldChoice(next);
+    if (next.kind === "timed") setHoldMinutes(next.minutes);
+    try {
+      window.localStorage.setItem(QUICK_MEDIA_HOLD_KEY, JSON.stringify(next));
+    } catch {
+      // Niet bewaard: de keuze geldt dan alleen tot de regie herstart.
+    }
+  };
 
   const [favoritesLoaded, setFavoritesLoaded] = useState(false);
 
@@ -304,7 +333,7 @@ export function DisplayControlPanel({ activeMatch }: { activeMatch: Match | null
     const result = await sendCommand({
       type: "display:setMode",
       mode: "SPONSOR",
-      meta: { activeMediaId: item.id },
+      meta: { activeMediaId: item.id, mediaHoldSec: manualMediaHoldSeconds(holdChoice) },
     });
     if (!result.ok) {
       toast({
@@ -739,6 +768,50 @@ export function DisplayControlPanel({ activeMatch }: { activeMatch: Match | null
             </Button>
           )}
         </div>
+        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+          <span className="text-muted-foreground">{t("display.quickMediaHoldLabel")}</span>
+          {(
+            [
+              { kind: "once", label: t("display.quickMediaHoldOnce") },
+              { kind: "loop", label: t("display.quickMediaHoldLoop") },
+              { kind: "timed", label: t("display.quickMediaHoldTimed") },
+            ] as const
+          ).map((option) => (
+            <Button
+              key={option.kind}
+              type="button"
+              size="sm"
+              variant={holdChoice.kind === option.kind ? "default" : "outline"}
+              className="h-7 px-2.5 text-[11px]"
+              aria-pressed={holdChoice.kind === option.kind}
+              onClick={() =>
+                chooseHold(
+                  option.kind === "timed" ? { kind: "timed", minutes: holdMinutes } : { kind: option.kind },
+                )
+              }
+            >
+              {option.label}
+            </Button>
+          ))}
+          {holdChoice.kind === "timed" && (
+            <label className="flex items-center gap-1 text-muted-foreground">
+              <Input
+                type="number"
+                min={0.5}
+                max={240}
+                step={0.5}
+                value={holdMinutes}
+                onChange={(event) => {
+                  const minutes = clampManualMediaHoldMinutes(Number(event.target.value));
+                  chooseHold({ kind: "timed", minutes });
+                }}
+                className="h-7 w-16 px-2 text-center text-xs tabular-nums text-foreground"
+                aria-label={t("display.quickMediaHoldMinutes")}
+              />
+              {t("display.quickMediaHoldMinutes")}
+            </label>
+          )}
+        </div>
 
         <div className="flex flex-col rounded-xl border border-primary/35 bg-primary/5 p-2">
           <div className="mb-1.5 flex shrink-0 items-center justify-between gap-3">
@@ -810,7 +883,16 @@ export function DisplayControlPanel({ activeMatch }: { activeMatch: Match | null
               })()}
             </span>
             <span className="shrink-0 text-[10px] text-muted-foreground">
-              {t("display.quickMediaAutoReturn")}
+              {!state?.activeMediaLoop
+                ? t("display.quickMediaAutoReturn")
+                : state.activeMediaUntilMs != null
+                  ? t("display.quickMediaHoldUntil", {
+                      time: new Date(state.activeMediaUntilMs).toLocaleTimeString([], {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      }),
+                    })
+                  : t("display.quickMediaHoldUntilStop")}
             </span>
           </div>
         )}

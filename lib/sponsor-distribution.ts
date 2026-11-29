@@ -1,6 +1,7 @@
 import type { Sponsor, SponsorSection } from "./types";
 import { mediaAllowedForSponsorPhase } from "./sponsor-media-phases";
 import { buildSponsorRotationMediaList } from "./sponsor-playback-order";
+import { prematchMatchSponsorReservedSec } from "./prematch-match-sponsor";
 
 /** Optionele budgetbron voor venster-engines (volleybal `sportBudgetsJson.play`, …). */
 export type SponsorBudgetResolver = (sponsor: Sponsor) => number;
@@ -67,16 +68,26 @@ export function activeSponsorsForSection(
 /**
  * Lengte van het prematch-sponsorrooster (seconden): spread-tijdlijn voor «voor wedstrijd».
  * Bij `prematchSpreadWindowSec` > 0 op de wedstrijd: die waarde (60s … 24u), anders automatisch ≈ som prematch-budgetten.
+ * Met een matchsponsor gaan de laatste minuten naar de matchsponsor: het rooster start nog op
+ * hetzelfde moment, maar is zoveel korter.
  */
 export function prematchSpreadTimelineSeconds(
-  match: { prematchSpreadWindowSec?: number | null } | null | undefined,
+  match:
+    | {
+        prematchSpreadWindowSec?: number | null;
+        kickoffAt?: string | Date | null;
+        matchSponsorMediaId?: string | null;
+      }
+    | null
+    | undefined,
   sponsors: Sponsor[],
 ): number {
   const active = activeSponsorsForSection(sponsors, "prematch");
   const budgetTotal = active.reduce((a, s) => a + Math.max(0, s.prematchSeconds), 0);
   const configured = match?.prematchSpreadWindowSec ?? 0;
   if (typeof configured === "number" && configured > 0) {
-    return Math.min(86400, Math.max(60, Math.floor(configured)));
+    const window = Math.min(86400, Math.max(60, Math.floor(configured)));
+    return Math.max(60, window - prematchMatchSponsorReservedSec(match));
   }
   return Math.max(60, budgetTotal);
 }

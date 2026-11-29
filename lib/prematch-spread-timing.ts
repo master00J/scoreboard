@@ -1,4 +1,5 @@
 import { prematchSpreadClock, prematchSpreadTimelineSeconds } from "./sponsor-distribution";
+import { prematchMatchSponsorReservedSec } from "./prematch-match-sponsor";
 import type { Match, Sponsor } from "./types";
 
 export type PrematchSpreadTiming = {
@@ -17,16 +18,22 @@ export type PrematchSpreadTiming = {
 /**
  * Prematch sponsor-spread:
  * - Met `kickoffAt`: venster start op kickoff − H en eindigt op aftrap (H = prematchSpreadWindowSec of som budgets).
+ *   Met een matchsponsor eindigt het al vóór de minuten van de matchsponsor.
  * - Zonder aftrap: val terug op `fallbackOriginMs` (moment waarop spread actief werd), zoals voorheen.
  */
 export function computePrematchSpreadTiming(
-  match: Pick<Match, "kickoffAt" | "prematchSpreadWindowSec"> | null | undefined,
+  match:
+    | (Pick<Match, "kickoffAt" | "prematchSpreadWindowSec"> & { matchSponsorMediaId?: string | null })
+    | null
+    | undefined,
   sponsors: Sponsor[],
   nowMs: number,
   fallbackOriginMs: number | null,
 ): PrematchSpreadTiming {
   const H = Math.max(1, prematchSpreadTimelineSeconds(match ?? undefined, sponsors));
-  const koMs = match?.kickoffAt ? new Date(match.kickoffAt).getTime() : Number.NaN;
+  const koMs = match?.kickoffAt
+    ? new Date(match.kickoffAt).getTime() - prematchMatchSponsorReservedSec(match) * 1000
+    : Number.NaN;
 
   if (Number.isFinite(koMs)) {
     const windowStartMs = koMs - H * 1000;

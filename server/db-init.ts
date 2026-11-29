@@ -319,6 +319,8 @@ export async function ensureSqliteSchema(log: (line: string) => void = () => {})
   await addColumnIfMissing("DisplayState", "breakBaseSec", "REAL NOT NULL DEFAULT 0");
   await addColumnIfMissing("DisplayState", "breakWarnArmed", "BOOLEAN NOT NULL DEFAULT 0");
   await addColumnIfMissing("DisplayState", "breakWarnSent", "BOOLEAN NOT NULL DEFAULT 0");
+  await addColumnIfMissing("DisplayState", "activeMediaLoop", "BOOLEAN NOT NULL DEFAULT 0");
+  await addColumnIfMissing("DisplayState", "activeMediaUntilMs", "REAL");
   await addColumnIfMissing("Sponsor", "firstHalfScoreboardSec", "INTEGER");
   await addColumnIfMissing("Sponsor", "firstHalfSponsorSec", "INTEGER");
   await addColumnIfMissing("Sponsor", "halftimeScoreboardSec", "INTEGER");

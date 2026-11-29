@@ -696,6 +696,19 @@ export default function DisplayPage({ embedInControl = false }: { embedInControl
     });
   }, [embedInControl]);
 
+  /** Snelle mediaknop "herhalen": de clip loopt rond tot Stop media of tot de gekozen tijd om is. */
+  const manualMediaLoops = state?.mode === "SPONSOR" && state.activeMediaLoop === true;
+  const manualMediaUntilMs = manualMediaLoops ? (state?.activeMediaUntilMs ?? null) : null;
+  const manualMediaId = state?.activeMediaId ?? null;
+  useEffect(() => {
+    if (manualMediaUntilMs == null || !manualMediaId) return;
+    const id = window.setTimeout(
+      () => finishOneOffMedia(manualMediaId),
+      Math.max(0, manualMediaUntilMs - Date.now()),
+    );
+    return () => window.clearTimeout(id);
+  }, [manualMediaUntilMs, manualMediaId, finishOneOffMedia]);
+
   const scorer = state?.activeGoalScorerId
     ? allPlayers[state.activeGoalScorerId] ?? null
     : null;
@@ -846,16 +859,11 @@ export default function DisplayPage({ embedInControl = false }: { embedInControl
   }, [state, mode, match, sponsors, liveAutoHalftime, sponsorWindow]);
 
   /**
-   * Automatische matchsponsor-fullscreen mag niet boven prematch-rooster liggen:
-   * anders speelt de clip zonder telemetry (budget/HUD) terwijl rotatie eronder telt.
+   * Matchsponsor: de laatste minuten vóór de aftrap staat zijn clip fullscreen en herhaalt tot de
+   * aftrap. Het sponsorrooster "voor wedstrijd" eindigt al vóór dat venster
+   * (`prematchMatchSponsorReservedSec`), dus eronder telt er geen sponsor mee.
    */
-  const prematchMatchSponsorOverlay = useMemo(() => {
-    if (!automaticSponsorMediaAllowed(mode) || !prematchMatchSponsorShow) return false;
-    if (prematchSpreadActive && hasSponsorsForSectionOrWindow(sponsors, "prematch", match?.status, sponsorWindow, match?.sport)) {
-      return false;
-    }
-    return true;
-  }, [mode, prematchMatchSponsorShow, prematchSpreadActive, sponsors, match, sponsorWindow]);
+  const prematchMatchSponsorOverlay = automaticSponsorMediaAllowed(mode) && prematchMatchSponsorShow;
 
   const matchSponsorPinProps = useMemo(
     () => ({
@@ -1775,6 +1783,7 @@ export default function DisplayPage({ embedInControl = false }: { embedInControl
             key={`sm-panel-${activeMedia.id}`}
             media={activeMedia}
             holdSlot="panel"
+            loop={manualMediaLoops}
             showPreviewProgress={embedInControl}
             shownKey={manualPlayKey}
             onShown={onManualShown}
@@ -1826,6 +1835,7 @@ export default function DisplayPage({ embedInControl = false }: { embedInControl
     matchClockFrozen,
     previewForcesSponsorBeside,
     finishOneOffMedia,
+    manualMediaLoops,
     manualPlayKey,
     displayWindowVisible,
     rotationBudgetSeconds,
@@ -2086,6 +2096,7 @@ export default function DisplayPage({ embedInControl = false }: { embedInControl
               key={`sm-${activeMedia.id}`}
               media={activeMedia}
               holdSlot="fullscreen"
+              loop={manualMediaLoops}
               showPreviewProgress={embedInControl}
               shownKey={manualPlayKey}
               onShown={onManualShown}
@@ -2258,7 +2269,7 @@ export default function DisplayPage({ embedInControl = false }: { embedInControl
             <SingleMediaMode
               key={`prematch-ms-${match.matchSponsorMedia.id}`}
               media={match.matchSponsorMedia}
-              loop={false}
+              loop
               showPreviewProgress={embedInControl}
               previewProgressWallClock={
                 embedInControl && match.kickoffAt
@@ -2468,9 +2479,8 @@ function SponsorRotationLiveContent({
             /**
              * Géén matchsponsor-pin op het rooster: `applyMatchSponsorMediaPin` vervangt dan
              * de hele medialijst van de sponsor door die ene clip, waardoor een sponsor met
-             * meerdere bestanden er in «voor wedstrijd» maar één afspeelt. De fullscreen
-             * matchsponsor-overlay is hier al uitgezet ten gunste van het rooster
-             * (`prematchMatchSponsorOverlay`), dus het rooster bepaalt wat er speelt.
+             * meerdere bestanden er in «voor wedstrijd» maar één afspeelt. De matchsponsor krijgt
+             * zijn eigen fullscreen-venster na het rooster (`prematchMatchSponsorOverlay`).
              */
             matchSponsorMediaId={null}
             matchSponsorMedia={null}
