@@ -151,6 +151,23 @@ describe("voetbal", () => {
     expect(await state()).toMatchObject({ mode: "SPONSOR", activeMediaId: file.id });
   });
 
+  it("laat een snelle knop herhalen tot stop of een tijd lang, en wist dat bij de volgende modus", async () => {
+    await seedMatch("FOOTBALL");
+    const file = await prisma.mediaItem.create({ data: { title: "Clublied", path: "lied.mp4", type: "VIDEO", durationSec: 30 } });
+    await run({ type: "display:setMode", mode: "SPONSOR", meta: { activeMediaId: file.id, mediaHoldSec: 0 } });
+    expect(await state()).toMatchObject({ mode: "SPONSOR", activeMediaLoop: true, activeMediaUntilMs: null });
+    const before = Date.now();
+    await run({ type: "display:setMode", mode: "SPONSOR", meta: { activeMediaId: file.id, mediaHoldSec: 120 } });
+    const timed = await state();
+    expect(timed.activeMediaLoop).toBe(true);
+    expect(timed.activeMediaUntilMs).toBeGreaterThanOrEqual(before + 120_000);
+    await run({ type: "display:setMode", mode: "MATCH", meta: { activeMediaId: null } });
+    expect(await state()).toMatchObject({ mode: "MATCH", activeMediaLoop: false, activeMediaUntilMs: null });
+    // Zonder keuze (Stream Deck, mediabibliotheek): één keer, zoals altijd.
+    await run({ type: "display:setMode", mode: "SPONSOR", meta: { activeMediaId: file.id } });
+    expect((await state()).activeMediaLoop).toBe(false);
+  });
+
   it("behoudt toegevoegde tijd en een later doelpunt bij herhaalde of oudere opdrachten", async () => {
     const m = await seedMatch("FOOTBALL");
     await run({ type: "match:setStatus", status: "FIRST_HALF" });

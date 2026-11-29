@@ -330,6 +330,10 @@ model DisplayState {
   preferSponsorRotation    Boolean @default(true)
   /// Modus om naar terug te keren na BLACKOUT (toggle).
   blackoutResumeMode String?
+  /// Losse clip (snelle mediaknop) herhalen tot Stop media of tot activeMediaUntilMs.
+  activeMediaLoop    Boolean   @default(false)
+  /// Muurkloktijd (ms) waarop een herhaalde losse clip stopt; null = tot Stop media.
+  activeMediaUntilMs Float?
   /// Stond externe capture live vóór de BLACKOUT? Dan komt die er na de blackout weer bij.
   blackoutResumeCapture Boolean @default(false)
   /// Volleybal time-cues: gedeelde wandklok (Sets 1–3 / 4–5), zodat LED en HUD dezelfde speelkop hebben.

@@ -36,4 +36,34 @@ describe("computePrematchSpreadTiming", () => {
     const after = computePrematchSpreadTiming(match, sponsors, ko + 1000, null);
     expect(after.timelineComplete).toBe(true);
   });
+
+  it("eindigt vóór de minuten van de matchsponsor, maar start op hetzelfde moment", () => {
+    const kickoffAt = "2030-01-01T20:00:00.000Z";
+    const match = { kickoffAt, prematchSpreadWindowSec: 1800, matchSponsorMediaId: "ms" };
+    const ko = new Date(kickoffAt).getTime();
+    expect(computePrematchSpreadTiming(match, sponsors, ko - 31 * 60_000, null).beforeWindow).toBe(true);
+    const start = computePrematchSpreadTiming(match, sponsors, ko - 29 * 60_000, null);
+    expect(start.rosterRunning).toBe(true);
+    expect(start.timelineLenSec).toBe(25 * 60);
+    expect(start.elapsedSec).toBeCloseTo(60, 0);
+    // In de laatste 5 minuten draait het rooster niet meer: die zijn voor de matchsponsor.
+    const last = computePrematchSpreadTiming(match, sponsors, ko - 4 * 60_000, null);
+    expect(last.rosterRunning).toBe(false);
+    expect(last.timelineComplete).toBe(true);
+  });
+
+  it("verandert niets zonder matchsponsor of zonder geplande aftrap", () => {
+    const kickoffAt = "2030-01-01T20:00:00.000Z";
+    const ko = new Date(kickoffAt).getTime();
+    const without = computePrematchSpreadTiming({ kickoffAt, prematchSpreadWindowSec: 1800 }, sponsors, ko - 4 * 60_000, null);
+    expect(without.rosterRunning).toBe(true);
+    expect(without.timelineLenSec).toBe(1800);
+    const noKickoff = computePrematchSpreadTiming(
+      { kickoffAt: null, prematchSpreadWindowSec: 1800, matchSponsorMediaId: "ms" },
+      sponsors,
+      ko,
+      ko - 60_000,
+    );
+    expect(noKickoff.timelineLenSec).toBe(1800);
+  });
 });

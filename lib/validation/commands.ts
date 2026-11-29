@@ -168,6 +168,8 @@ export const CommandSchema = z.discriminatedUnion("type", [
         activePlayerId: z.string().nullable().optional(),
         activeMediaId: z.string().nullable().optional(),
         persistSponsorPreference: z.boolean().optional(),
+        /** Losse clip: null = één keer, 0 = herhalen tot Stop media, anders zoveel seconden. */
+        mediaHoldSec: z.number().int().min(0).max(86400).nullable().optional(),
       })
       .optional(),
   }),

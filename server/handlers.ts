@@ -77,6 +77,7 @@ import {
   undoShootoutKick,
 } from "../lib/penalty-shootout";
 import { nextStateUpdatedAt } from "../lib/state-updated-at";
+import { manualMediaHoldPatch } from "../lib/manual-media-hold";
 import type { SubPair } from "./match-lineup";
 import {
   applySubToFieldRoster,
@@ -1608,6 +1609,7 @@ export async function handleCommand(cmd: Command, db: Db = prisma): Promise<Comm
         mode: cmd.mode,
         activePlayerId: cmd.meta?.activePlayerId ?? null,
         activeMediaId: cmd.meta?.activeMediaId ?? null,
+        ...manualMediaHoldPatch(cmd.mode, cmd.meta?.activeMediaId, cmd.meta?.mediaHoldSec, Date.now()),
         ...(cmd.mode === "CARD" ? {} : { activeCardColor: null }),
         ...(persistPreference
           ? { preferSponsorRotation: cmd.mode === "SPONSOR_ROTATION" }
