@@ -587,26 +587,26 @@ export function buildSponsorSlotMap(
     }),
   );
 
-  const roundDurations = roundItems.map((items) =>
-    items.reduce((sum, item) => sum + item.sec, 0),
+  const totalSponsorSec = roundItems.reduce(
+    (sum, items) => sum + items.reduce((s, item) => s + item.sec, 0),
+    0,
   );
-  const totalSponsorSec = roundDurations.reduce((sum, dur) => sum + dur, 0);
   const leftover = Math.max(0, Hc - totalSponsorSec);
-  const gapCount = roundItems.length + 1;
-  const rawGap = leftover / gapCount;
   /**
-   * Resttijd in spleten van 1–2 s tussen clips oogt als een flits. Alleen spreiden
-   * als elke spleet lang genoeg is om het scorebord te lezen; anders clips aaneen
-   * en de rest achteraan.
+   * Resttijd tussen clips: korte spleten scorebord ogen als een flits. Rondes worden daarom
+   * samengevoegd tot vaste sponsorblokken, zodat elke scorebordpauze minstens
+   * `MIN_SCOREBOARD_BETWEEN_BLOCKS_SEC` duurt. Is er te weinig rest voor twee pauzes, dan
+   * spelen alle clips aaneen en staat de rest achteraan.
    */
-  const gapSec = rawGap >= MIN_VISIBLE_SCOREBOARD_SEC ? leftover / gapCount : 0;
+  const blocks = groupRoundsIntoBlocks(roundItems, leftover);
+  const gapSec = blocks.length > 0 && blocks.gapped ? leftover / (blocks.length + 1) : 0;
 
   const starts = new Map(plan.map(p => [p.id, [] as number[]]));
   appearanceStarts.set(map, starts);
   let cursor = gapSec;
-  for (let r = 0; r < roundItems.length; r++) {
+  for (const block of blocks) {
     let t = Math.round(cursor);
-    for (const item of roundItems[r]!) {
+    for (const item of block) {
       if (t >= Hc) return map;
       if (t >= 0) {
         starts.get(item.id)!.push(t);
@@ -617,17 +617,46 @@ export function buildSponsorSlotMap(
       }
       t += item.sec;
     }
-    cursor += roundDurations[r]! + gapSec;
+    cursor += block.reduce((sum, item) => sum + item.sec, 0) + gapSec;
   }
 
   return map;
 }
 
 /**
- * Kortste scorebord tussen clips dat nog als rust leesbaar is.
- * Korter (typisch 1 s na elke clip) oogt als een flits — die spleet overslaan.
+ * Verdeel de rondes over zo veel sponsorblokken als de resttijd toelaat: elk blok krijgt een
+ * scorebordpauze ervoor en er staat er één achteraan, elk minstens
+ * `MIN_SCOREBOARD_BETWEEN_BLOCKS_SEC`. De volgorde van de rondes blijft gelijk.
+ */
+function groupRoundsIntoBlocks<T extends { sec: number }>(
+  rounds: T[][],
+  leftoverSec: number,
+): T[][] & { gapped: boolean } {
+  const maxGaps = Math.floor(leftoverSec / MIN_SCOREBOARD_BETWEEN_BLOCKS_SEC);
+  const blockCount = Math.min(rounds.length, maxGaps - 1);
+  if (blockCount < 1) {
+    return Object.assign(rounds.length > 0 ? [rounds.flat()] : [], { gapped: false });
+  }
+  const blocks: T[][] = [];
+  for (let b = 0; b < blockCount; b++) {
+    const from = Math.floor((b * rounds.length) / blockCount);
+    const to = Math.floor(((b + 1) * rounds.length) / blockCount);
+    blocks.push(rounds.slice(from, to).flat());
+  }
+  return Object.assign(blocks, { gapped: true });
+}
+
+/**
+ * Kortste scorebord dat nog als rust leesbaar is. Een clip die binnen deze tijd gepland staat,
+ * start meteen na de vorige (typisch 1 s afrondingsverschil na elke clip).
  */
 export const MIN_VISIBLE_SCOREBOARD_SEC = 5;
+
+/**
+ * Kortste scorebordpauze tussen twee sponsorblokken in het rooster. Korter oogt als een flits
+ * tussen clips; dan spelen de clips liever aaneen als één blok.
+ */
+export const MIN_SCOREBOARD_BETWEEN_BLOCKS_SEC = 15;
 
 /** Eerste sponsor-trigger vanaf `fromSec` op de slotmap, of null. */
 export function nextSponsorTriggerFrom(

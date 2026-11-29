@@ -7,6 +7,7 @@ import {
   catchUpSponsorSchedule,
   halfWindowElapsedOpenEnded,
   MAX_SPONSOR_SECOND_QUEUE,
+  MIN_SCOREBOARD_BETWEEN_BLOCKS_SEC,
   sectionSpreadClock,
   sectionPlayheadExhausted,
   holdSecondsCappedBySlotRun,
@@ -559,6 +560,30 @@ describe("buildSponsorSlotMap — geen flitsgaten", () => {
     const deltas = starts.slice(1).map((at, i) => at - starts[i]!);
     // 10 clips van 5 s + 10 s rest: aaneen, niet 1 s scorebord tussen elke clip.
     expect(deltas.every((d) => d === 5)).toBe(true);
+  });
+
+  it("voegt rondes samen tot blokken met minstens 15 s scorebord ertussen", () => {
+    // 6 clips van 10 s in 150 s: 90 s rest. Gelijk gespreid zou elke pauze 12,9 s zijn.
+    const s = sponsor(60, [10]);
+    const map = buildSponsorSlotMap([s], "prematch", 150);
+    const starts: number[] = [];
+    for (let i = 0; i < map.length; i++) {
+      if (map[i] === "sp" && (i === 0 || map[i - 1] !== "sp")) starts.push(i);
+    }
+    expect(starts).toHaveLength(6);
+    const pauses = [starts[0]!, ...starts.slice(1).map((at, i) => at - (starts[i]! + 10))];
+    pauses.push(150 - (starts[5]! + 10));
+    for (const pause of pauses) {
+      expect(pause === 0 || pause >= MIN_SCOREBOARD_BETWEEN_BLOCKS_SEC).toBe(true);
+    }
+    expect(pauses.filter((p) => p >= MIN_SCOREBOARD_BETWEEN_BLOCKS_SEC)).toHaveLength(6);
+  });
+
+  it("spreidt elke ronde apart als de pauzes lang genoeg zijn", () => {
+    const s = sponsor(30, [10]);
+    const map = buildSponsorSlotMap([s], "prematch", 600);
+    const starts = map.flatMap((id, i) => (id === "sp" && map[i - 1] !== "sp" ? [i] : []));
+    expect(starts).toEqual([143, 295, 448]);
   });
 });
 
