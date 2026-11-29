@@ -17,6 +17,8 @@ export function SubstitutionMode({
   playerOut: Player | null;
   minute: number;
   showMinute?: boolean;
+  /** Alleen voor de clubstijl (intro één keer per reeks wissels); deze weergave heeft geen intro. */
+  showIntro?: boolean;
 }) {
   const { t } = useTranslation();
   const heading = [t("matchLive.sub"), team?.name ?? "", showMinute ? `${minute}'` : ""]

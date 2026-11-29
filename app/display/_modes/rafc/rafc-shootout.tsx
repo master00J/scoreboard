@@ -97,7 +97,7 @@ function TeamSide({
   return (
     <div style={{ opacity: dimmed ? 0.45 : 1, transition: "opacity 500ms" }}>
       <At x={x} y={455}>
-        <TeamLogo team={team} style={{ width: cw(400), height: ch(430) }} />
+        <TeamLogo team={team} trim style={{ width: cw(400), height: ch(430) }} />
       </At>
       <At x={x} y={735}>
         <span className="leading-none" style={{ fontSize: cw(58), fontWeight: 800, color: WHITE }}>

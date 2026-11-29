@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { overlayEpisodeKey, safeRotationIndex } from "./display-guards";
+import { overlayEpisodeKey, safeRotationIndex, substitutionSeriesFirstKey } from "./display-guards";
 
 describe("safeRotationIndex", () => {
   it("laat een geldige index staan", () => {
@@ -58,5 +58,22 @@ describe("overlayEpisodeKey", () => {
   it("is leeg zonder stand", () => {
     expect(overlayEpisodeKey(null)).toBe("");
     expect(overlayEpisodeKey(undefined)).toBe("");
+  });
+});
+
+describe("intro bij meerdere wissels", () => {
+  it("toont de intro alleen bij de eerste wissel van een reeks", () => {
+    let first = substitutionSeriesFirstKey(null, "SUBSTITUTION", "a-b");
+    expect(first).toBe("a-b");
+    first = substitutionSeriesFirstKey(first, "SUBSTITUTION", "c-d");
+    expect(first).toBe("a-b");
+    expect(first === "c-d").toBe(false);
+  });
+
+  it("begint een nieuwe reeks na het verlaten van de wisselmodus", () => {
+    let first = substitutionSeriesFirstKey("a-b", "MATCH", "");
+    expect(first).toBeNull();
+    first = substitutionSeriesFirstKey(first, "SUBSTITUTION", "e-f");
+    expect(first).toBe("e-f");
   });
 });

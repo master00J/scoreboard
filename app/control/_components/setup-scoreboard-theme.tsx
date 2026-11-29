@@ -1185,6 +1185,15 @@ export function SetupScoreboardThemeSection({
               />
               {t("setup.themeTextShadows")}
             </label>
+            <label className="mt-2 flex cursor-pointer items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="h-4 w-4 rounded border-border"
+                checked={draft.trimLogos}
+                onChange={(e) => setDraft((d) => ({ ...d, trimLogos: e.target.checked }))}
+              />
+              {t("setup.themeTrimLogos")}
+            </label>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             {timerColor(t("setup.themeTimerRunning"), "timerRunningColor")}

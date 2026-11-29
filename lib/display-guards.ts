@@ -49,3 +49,17 @@ export function overlayEpisodeKey(
     score?.away ?? "",
   ].join("|");
 }
+
+/**
+ * Meerdere wissels na elkaar: alleen de eerste toont de intro ("SUBSTITUTION"), de rest meteen de
+ * spelers. Geeft de sleutel van de eerste wissel van de lopende reeks terug: null buiten de wissel-
+ * modus, anders de eerste wissel die in deze reeks op het scherm kwam.
+ */
+export function substitutionSeriesFirstKey(
+  previousFirstKey: string | null,
+  mode: string | null | undefined,
+  subKey: string,
+): string | null {
+  if (mode !== "SUBSTITUTION") return null;
+  return previousFirstKey ?? subKey;
+}

@@ -1143,6 +1143,7 @@
     "themeFont_mono": "Mono",
     "themeFont_club": "Carattere del club",
     "themeTextShadows": "Ombra dietro punteggi, orologio e testo",
+    "themeTrimLogos": "Taglia il bordo vuoto intorno ai loghi, così riempiono il riquadro",
     "themeFont_custom": "Personalizzato",
     "themeStripTitle": "Dimensioni barra inferiore",
     "themeStripHeight": "Altezza (px)",

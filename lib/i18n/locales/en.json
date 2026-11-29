@@ -1165,6 +1165,7 @@
     "themeFont_mono": "Mono",
     "themeFont_club": "Club font",
     "themeTextShadows": "Shadow behind scores, clock and text",
+    "themeTrimLogos": "Cut off the empty edge around logos, so they fill their box",
     "themeFont_custom": "Custom",
     "themeStripTitle": "Bottom strip sizes",
     "themeStripHeight": "Height (px)",
