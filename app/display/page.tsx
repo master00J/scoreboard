@@ -1976,7 +1976,27 @@ export default function DisplayPage({ embedInControl = false }: { embedInControl
 
         {state && match && liveAutoHalftime && (
           <DisplaySpreadLayers
-            scoreboard={<HalfTimeMode key="ht-live-cycle" match={match} />}
+            scoreboard={
+              /**
+               * Rust tussen de sponsorblokken: het scorebord van de club (zelfde indeling en
+               * regels als zonder sponsors), niet het vaste rustscherm. Een setpauze (volleybal)
+               * houdt het rustscherm met de setstanden.
+               */
+              periodBreakActive ? (
+                <HalfTimeMode key="ht-live-cycle" match={match} />
+              ) : (
+                <FullBoard
+                  key="ht-spread-gap-board"
+                  match={match}
+                  elapsed={scoreboardClock}
+                  shotClock={shotClock}
+                  running={state.timerRunning ?? false}
+                  period={period}
+                  addedTime={addedTimeMinutes}
+                  theme={liveTheme}
+                />
+              )
+            }
             showMedia={spreadShowsMedia(sponsorDistView.phase)}
             media={
               hasSponsorsForSectionOrWindow(
