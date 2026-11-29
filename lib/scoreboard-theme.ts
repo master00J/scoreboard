@@ -1,5 +1,6 @@
 /** Opgeslagen in AppSettings.scoreboardThemeJson (merge met defaults). */
 
+import { CLUB_BRAND } from "./club-brand";
 import {
   elementsFromFullSlots,
   elementsFromSlots,
@@ -211,6 +212,11 @@ export type ScoreboardTheme = {
   fontFamily?: string;
   /** Schaduw achter scores, klok en tekst. Uit voor een vlakke huisstijl zonder schaduw. */
   textShadows?: boolean;
+  /**
+   * Doorzichtige rand rond ploeglogo's wegsnijden, zodat het logo zijn vak vult. Staat standaard
+   * uit (bestaande indelingen blijven gelijk), behalve in een clubbuild met eigen huisstijl.
+   */
+  trimLogos?: boolean;
   /** Breedte per cijfer van de klok, in em. Brede letters (zoals Zalando Sans Expanded) hebben meer nodig. */
   clockDigitEm?: number;
   /**
@@ -298,6 +304,7 @@ export type ResolvedScoreboardTheme = Required<
     | "leftFrameBackgroundPath"
     | "fontFamily"
     | "textShadows"
+    | "trimLogos"
     | "clockDigitEm"
     | "plainDigits"
     | "leftColumnOrder"
@@ -355,6 +362,7 @@ export const DEFAULT_SCOREBOARD_THEME: ResolvedScoreboardTheme = {
   fontFamily:
     'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
   textShadows: true,
+  trimLogos: false,
   clockDigitEm: 0.65,
   plainDigits: false,
   leftColumnOrder: [...DEFAULT_ORDER],
@@ -880,6 +888,8 @@ export function mergeScoreboardTheme(raw: string | null | undefined): ResolvedSc
     leftFrameBackgroundPath: normalizeMediaPath(patch.leftFrameBackgroundPath),
     fontFamily: patch.fontFamily?.trim() || DEFAULT_SCOREBOARD_THEME.fontFamily,
     textShadows: patch.textShadows !== false,
+    // Clubbuild (bv. RAFC): standaard aan, ook voor een indeling die al opgeslagen was.
+    trimLogos: typeof patch.trimLogos === "boolean" ? patch.trimLogos : CLUB_BRAND != null,
     clockDigitEm:
       typeof patch.clockDigitEm === "number" && Number.isFinite(patch.clockDigitEm)
         ? clamp(Math.round(patch.clockDigitEm * 100) / 100, 0.5, 1.2)

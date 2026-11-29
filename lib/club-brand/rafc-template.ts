@@ -34,8 +34,8 @@ const FULL: LayoutElement[] = [
   // Witte tab bovenaan: 590 px breed, onderaan 39 px per kant smaller.
   { id: "rafc-league-tab", type: "shape", ...box(665, 0, 590, 110), style: { background: "#ffffff", taper: 6.6 } },
   { id: "rafc-league-logo", type: "image", src: "brand:league", ...around(960, 55, 330, 66) },
-  { id: "home", type: "teamLogo", side: "home", ...around(266, 509, 480, 600), style: { fontScale: 1.27 } },
-  { id: "away", type: "teamLogo", side: "away", ...around(1661, 509, 480, 600), style: { fontScale: 1.27 } },
+  { id: "home", type: "teamLogo", side: "home", ...around(266, 509, 480, 600), style: { fontScale: 1.1 } },
+  { id: "away", type: "teamLogo", side: "away", ...around(1661, 509, 480, 600), style: { fontScale: 1.1 } },
   { id: "rafc-score", type: "scoreLine", ...around(960, 509, 820, 580), style: { color: "#ffffff" } },
   { id: "homeScore", type: "teamScore", side: "home", hidden: true, ...box(560, 650, 200, 200) },
   { id: "awayScore", type: "teamScore", side: "away", hidden: true, ...box(1160, 650, 200, 200) },
@@ -67,6 +67,7 @@ export const RAFC_SCOREBOARD_THEME: ScoreboardTheme = {
   layoutMode: "custom",
   fontFamily: `"${RAFC_FONT_FAMILY}", "Archivo", "Arial Black", system-ui, sans-serif`,
   textShadows: false,
+  trimLogos: true,
   clockDigitEm: 0.9,
   plainDigits: true,
   contentAreaBg: "#000000",

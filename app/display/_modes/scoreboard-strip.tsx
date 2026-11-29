@@ -7,6 +7,7 @@ import { DisplayMediaStage } from "@/components/display-media-stage";
 import { StableClockText } from "@/components/stable-clock-text";
 import { formatSportClock, getSportProfile } from "@/lib/sports";
 import { mediaUrl } from "@/lib/media-url";
+import { useTrimmedLogo } from "@/components/use-trimmed-logo";
 import {
   frameGradientCss,
   mergeScoreboardTheme,
@@ -195,23 +196,34 @@ export function TeamLogo({
   size,
   className,
   style,
+  trim = false,
 }: {
   team: { logoPath: string | null; primaryColor: string; shortName: string };
   size?: number;
   className?: string;
   style?: CSSProperties;
+  /** Doorzichtige rand rond het logo wegsnijden, zodat het logo zijn vak vult (thema "trimLogos"). */
+  trim?: boolean;
 }) {
+  const src = team.logoPath ? mediaUrl(team.logoPath) : "";
+  const viewBox = useTrimmedLogo(src, trim);
   const box = size != null ? { width: size, height: size } : undefined;
   const fit: CSSProperties = { minWidth: 0, minHeight: 0, flexShrink: 1 };
   if (team.logoPath) {
     return (
       <img
-        src={mediaUrl(team.logoPath)}
+        src={src}
         alt=""
         width={size}
         height={size}
         className={className}
-        style={{ ...box, objectFit: "contain", ...fit, ...style }}
+        style={{
+          ...box,
+          objectFit: "contain",
+          ...fit,
+          ...style,
+          ...(viewBox ? ({ objectViewBox: viewBox } as CSSProperties) : {}),
+        }}
       />
     );
   }

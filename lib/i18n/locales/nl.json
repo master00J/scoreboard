@@ -1165,6 +1165,7 @@
     "themeFont_mono": "Mono",
     "themeFont_club": "Lettertype van de club",
     "themeTextShadows": "Schaduw achter scores, klok en tekst",
+    "themeTrimLogos": "Lege rand rond logo's wegsnijden, zodat ze hun vak vullen",
     "themeFont_custom": "Aangepast",
     "themeStripTitle": "Maten onderstrip",
     "themeStripHeight": "Hoogte (px)",

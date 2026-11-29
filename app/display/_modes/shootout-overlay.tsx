@@ -59,7 +59,9 @@ function TeamColumn({
   winner,
   dimmed,
   up,
+  trim,
 }: {
+  trim: boolean;
   team: Team;
   marks: ShootoutMark[];
   winner: boolean;
@@ -75,6 +77,7 @@ function TeamColumn({
     >
       <TeamLogo
         team={team}
+        trim={trim}
         style={{ width: "min(26cqh, 15cqw)", height: "min(26cqh, 15cqw)", flexShrink: 0 }}
       />
       <div
@@ -180,6 +183,7 @@ export function ShootoutOverlay({
             winner={winner === "home"}
             dimmed={winner === "away"}
             up={next === "home"}
+            trim={theme.trimLogos}
           />
           <div
             className="flex shrink-0 items-center font-black tabular-nums text-white"
@@ -197,6 +201,7 @@ export function ShootoutOverlay({
             winner={winner === "away"}
             dimmed={winner === "home"}
             up={next === "away"}
+            trim={theme.trimLogos}
           />
         </div>
 

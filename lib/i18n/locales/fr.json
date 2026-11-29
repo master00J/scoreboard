@@ -1165,6 +1165,7 @@
     "themeFont_mono": "Mono",
     "themeFont_club": "Police du club",
     "themeTextShadows": "Ombre derrière les scores, l’horloge et le texte",
+    "themeTrimLogos": "Couper le bord vide autour des logos pour qu’ils remplissent leur cadre",
     "themeFont_custom": "Personnalisé",
     "themeStripTitle": "Tailles bandeau bas",
     "themeStripHeight": "Hauteur (px)",

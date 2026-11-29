@@ -182,6 +182,7 @@ function TeamSide({
   const logoEl = theme.showLogos ? (
     <TeamLogo
       team={team}
+      trim={theme.trimLogos}
       style={{
         width: "min(86cqw, 78cqh)",
         height: "min(86cqw, 78cqh)",

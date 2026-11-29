@@ -1165,6 +1165,7 @@
     "themeFont_mono": "Mono",
     "themeFont_club": "Schrift des Vereins",
     "themeTextShadows": "Schatten hinter Spielstand, Uhr und Text",
+    "themeTrimLogos": "Leeren Rand um Logos abschneiden, damit sie ihren Kasten füllen",
     "themeFont_custom": "Eigene",
     "themeStripTitle": "Größen der unteren Leiste",
     "themeStripHeight": "Höhe (px)",
