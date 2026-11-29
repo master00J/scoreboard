@@ -16,6 +16,9 @@ import { sendCommand } from "@/lib/use-socket";
 import { playerIntroIntervalSec } from "@/lib/operator-guards";
 import { displayModeToResume, programmedDisplayMode } from "@/lib/live-cycle-settings";
 import { useLicenseFeatures } from "@/lib/use-license-features";
+import { toast } from "@/components/ui/toast";
+import { getSportProfile } from "@/lib/sports";
+import { fieldLineupFromIntroOrders } from "@/lib/intro-lineup-sync";
 import type { Match, Player, Team } from "@/lib/types";
 
 export function PlayerIntroLauncher({ match }: { match: Match | null }) {
@@ -25,6 +28,11 @@ export function PlayerIntroLauncher({ match }: { match: Match | null }) {
   const [intervalSec, setIntervalSec] = useState(3);
   const [selectedTeamId, setSelectedTeamId] = useState<string | null>(null);
   const [orderDialogOpen, setOrderDialogOpen] = useState(false);
+  /**
+   * Ploeg die klaarstaat: "Toon intro" zet de opstelling klaar zonder iets op het scherm te
+   * zetten. Pas "Start" stuurt de eerste speler naar het scherm.
+   */
+  const [readyTeamId, setReadyTeamId] = useState<string | null>(null);
   const [introOrders, setIntroOrders] = useState<Record<string, string[]>>({});
   const { isFeatureAllowed } = useLicenseFeatures();
   /** Modus van het scherm vóór de intro: daar gaat het na de laatste speler naartoe terug. */
@@ -63,13 +71,27 @@ export function PlayerIntroLauncher({ match }: { match: Match | null }) {
     setSelectedTeamId(onHome ? match.homeTeamId : match.awayTeamId);
   }, [match, currentId, selectedTeamId]);
 
+  /**
+   * De intro-volgorde volgt de opstelling op het veld: verandert die (via "Opstelling veld" of
+   * na het opslaan van de intro-volgorde), dan neemt de intro de nieuwe basis over.
+   */
+  const fieldSeenRef = useRef<Record<string, string>>({});
   useEffect(() => {
     if (!match) return;
-    setIntroOrders((prev) => ({
-      ...prev,
-      [match.homeTeamId]: prev[match.homeTeamId] ?? defaultIntroOrder(match, match.homeTeam),
-      [match.awayTeamId]: prev[match.awayTeamId] ?? defaultIntroOrder(match, match.awayTeam),
-    }));
+    const sides = [
+      { team: match.homeTeam, field: match.homeFieldPlayerIds },
+      { team: match.awayTeam, field: match.awayFieldPlayerIds },
+    ];
+    setIntroOrders((prev) => {
+      const next = { ...prev };
+      for (const { team, field } of sides) {
+        const key = JSON.stringify(field ?? []);
+        const changed = fieldSeenRef.current[team.id] !== key;
+        fieldSeenRef.current[team.id] = key;
+        if (changed || !next[team.id]) next[team.id] = defaultIntroOrder(match, team);
+      }
+      return next;
+    });
   }, [match]);
 
   const players = useMemo(
@@ -105,14 +127,83 @@ export function PlayerIntroLauncher({ match }: { match: Match | null }) {
     return () => clearInterval(id);
   }, [autoAdvance, advanceEverySec, players, idx, state?.mode]);
 
+  /** Loopt de intro al (ook vanaf een ander paneel), dan staat er niets meer klaar. */
+  useEffect(() => {
+    if (state?.mode === "PLAYER_INTRO" || state?.mode === "TEAM_INTRO") setReadyTeamId(null);
+  }, [state?.mode]);
+
   if (!match) return null;
   const currentMatch = match;
 
-  function launch(side: "home" | "away") {
+  function introTeam(teamId: string | null): Team | null {
+    if (teamId === currentMatch.homeTeamId) return currentMatch.homeTeam;
+    if (teamId === currentMatch.awayTeamId) return currentMatch.awayTeam;
+    return null;
+  }
+
+  function firstIntroPlayer(team: Team): Player | undefined {
+    const order = introOrders[team.id] ?? defaultIntroOrder(currentMatch, team);
+    return playersFromOrder(team, order)[0];
+  }
+
+  /**
+   * Wat links staat in "Intro-volgorde klaarzetten" is de basis: die wordt ook de opstelling op
+   * het veld, zodat de wissels de juiste spelers op het veld zien.
+   */
+  async function saveFieldLineupFromIntro(editedTeamIds: string[]) {
+    if (editedTeamIds.length === 0) return;
+    const maxFieldPlayers = getSportProfile(currentMatch.sport).fieldPlayers;
+    const { patch, skipped } = fieldLineupFromIntroOrders({
+      homeTeamId: currentMatch.homeTeamId,
+      awayTeamId: currentMatch.awayTeamId,
+      homeFieldPlayerIds: currentMatch.homeFieldPlayerIds,
+      awayFieldPlayerIds: currentMatch.awayFieldPlayerIds,
+      orders: introOrders,
+      editedTeamIds,
+      maxFieldPlayers,
+    });
+    for (const skip of skipped) {
+      const team = introTeam(skip.teamId);
+      toast({
+        title: t("playerIntro.fieldLineupSkipped", {
+          team: team?.shortName ?? team?.name ?? "",
+          count: skip.count,
+          n: maxFieldPlayers,
+        }),
+        variant: "error",
+      });
+    }
+    if (Object.keys(patch).length === 0) return;
+    try {
+      const res = await fetch(`/api/matches/${currentMatch.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch),
+      });
+      const body = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        toast({ title: body.error ?? t("media.saveFailed"), variant: "error" });
+        return;
+      }
+      toast({ title: t("playerIntro.fieldLineupSaved"), variant: "success" });
+    } catch {
+      toast({ title: t("media.saveFailed"), variant: "error" });
+    }
+  }
+
+  /** Zet de opstelling van deze ploeg klaar; het scherm verandert nog niet. */
+  function prepare(side: "home" | "away") {
     const selected = side === "home" ? currentMatch.homeTeam : currentMatch.awayTeam;
     setSelectedTeamId(selected.id);
-    const order = introOrders[selected.id] ?? defaultIntroOrder(currentMatch, selected);
-    const first = playersFromOrder(selected, order)[0];
+    setReadyTeamId(selected.id);
+  }
+
+  function launch(teamId: string) {
+    const selected = introTeam(teamId);
+    setReadyTeamId(null);
+    if (!selected) return;
+    setSelectedTeamId(selected.id);
+    const first = firstIntroPlayer(selected);
     rememberResumeMode();
     if (!first) {
       sendCommand({ type: "display:setMode", mode: "TEAM_INTRO" });
@@ -147,6 +238,9 @@ export function PlayerIntroLauncher({ match }: { match: Match | null }) {
     });
   }
 
+  const readyTeam = introTeam(readyTeamId);
+  const readyFirst = readyTeam ? firstIntroPlayer(readyTeam) : undefined;
+
   return (
     <div className="bg-card border border-border rounded-xl p-6 flex flex-col gap-3">
       <div>
@@ -159,16 +253,40 @@ export function PlayerIntroLauncher({ match }: { match: Match | null }) {
         </p>
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <Button type="button" onClick={() => launch("home")}>
+        <Button type="button" onClick={() => prepare("home")}>
           {t("playerIntro.start")}: {currentMatch.homeTeam.shortName ?? currentMatch.homeTeam.name}
         </Button>
-        <Button type="button" onClick={() => launch("away")}>
+        <Button type="button" onClick={() => prepare("away")}>
           {t("playerIntro.start")}: {currentMatch.awayTeam.shortName ?? currentMatch.awayTeam.name}
         </Button>
       </div>
       <Button type="button" variant="outline" onClick={() => setOrderDialogOpen(true)}>
         {t("playerIntro.prepareOrder")}
       </Button>
+
+      {readyTeam && state?.mode !== "PLAYER_INTRO" && (
+        <div className="flex flex-col gap-2 rounded-lg border border-primary/50 bg-primary/10 p-3" data-intro-ready>
+          <div className="text-sm font-semibold">
+            {t("playerIntro.readyTitle", { team: readyTeam.shortName ?? readyTeam.name })}
+          </div>
+          {readyFirst ? (
+            <div className="text-xs">
+              {t("playerIntro.readyFirst", {
+                player: `#${readyFirst.number} ${readyFirst.firstName} ${readyFirst.lastName}`,
+              })}
+            </div>
+          ) : null}
+          <div className="text-[11px] text-muted-foreground leading-snug">{t("playerIntro.readyHelp")}</div>
+          <div className="grid grid-cols-[2fr_1fr] gap-2">
+            <Button type="button" onClick={() => launch(readyTeam.id)}>
+              {t("playerIntro.startNow")}
+            </Button>
+            <Button type="button" variant="outline" onClick={() => setReadyTeamId(null)}>
+              {t("common.cancel")}
+            </Button>
+          </div>
+        </div>
+      )}
 
       {state?.mode === "PLAYER_INTRO" && (
         <>
@@ -295,7 +413,10 @@ export function PlayerIntroLauncher({ match }: { match: Match | null }) {
           setOrders={setIntroOrders}
           selectedTeamId={selectedTeamId}
           onSelectTeam={setSelectedTeamId}
-          onClose={() => setOrderDialogOpen(false)}
+          onClose={(editedTeamIds) => {
+            setOrderDialogOpen(false);
+            void saveFieldLineupFromIntro(editedTeamIds);
+          }}
         />
       )}
     </div>
@@ -315,7 +436,7 @@ function IntroOrderDialog({
   setOrders: Dispatch<SetStateAction<Record<string, string[]>>>;
   selectedTeamId: string | null;
   onSelectTeam: (id: string) => void;
-  onClose: () => void;
+  onClose: (editedTeamIds: string[]) => void;
 }) {
   const { t } = useTranslation();
   const team = selectedTeamId === match.awayTeamId ? match.awayTeam : match.homeTeam;
@@ -325,10 +446,14 @@ function IntroOrderDialog({
   const selectedSet = new Set(selectedIds);
   const available = allPlayers.filter((p) => !selectedSet.has(p.id));
   const [draggingId, setDraggingId] = useState<string | null>(null);
+  /** Teams die de operator hier aanpaste; alleen die worden de opstelling op het veld. */
+  const editedTeamIdsRef = useRef<Set<string>>(new Set());
+  const close = () => onClose([...editedTeamIdsRef.current]);
 
   function setTeamOrder(ids: string[]) {
     const allowed = new Set(allPlayers.map((p) => p.id));
     const clean = ids.filter((id, i) => allowed.has(id) && ids.indexOf(id) === i);
+    editedTeamIdsRef.current.add(team.id);
     setOrders((prev) => ({ ...prev, [team.id]: clean }));
   }
 
@@ -351,12 +476,17 @@ function IntroOrderDialog({
   }
 
   return (
-    <Dialog open onOpenChange={onClose}>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) close();
+      }}
+    >
       <DialogContent size="xl">
         <DialogHeader>
           <DialogTitle>{t("playerIntro.orderDialogTitle")}</DialogTitle>
           <DialogDescription>
-            {t("playerIntro.orderDialogDesc")}
+            {t("playerIntro.orderDialogDesc")} {t("playerIntro.orderDialogLinkHint")}
           </DialogDescription>
         </DialogHeader>
 
@@ -476,7 +606,7 @@ function IntroOrderDialog({
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>{t("common.close")}</Button>
+          <Button variant="outline" onClick={close}>{t("common.close")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
