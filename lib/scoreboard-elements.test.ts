@@ -14,6 +14,8 @@ import {
   pickLayoutRule,
   sixteenByNineHeightPct,
   slotsFromElements,
+  layoutColorSwatches,
+  type LayoutElement,
 } from "./scoreboard-elements";
 import { DEFAULT_SLOTS, mergeScoreboardTheme, themeForFreeformEdit } from "./scoreboard-theme";
 import { applyTemplateToThemeJson, extractVisualTheme } from "./scoreboard-templates";
@@ -302,5 +304,32 @@ describe("overviewSportForEditor", () => {
   it("slaat regels voor elke sport over bij het zoeken naar een terugval", () => {
     const anySport = [{ id: "r", sport: "*" as const, phase: "*" as const, templateId: "t" }];
     expect(overviewSportForEditor({ rules: anySport })).toBe("FOOTBALL");
+  });
+});
+
+describe("layoutColorSwatches", () => {
+  it("geeft de kleuren van de indeling, daarna zwart en wit", () => {
+    const elements = [
+      { id: "sponsor", type: "media", x: 0, y: 0, w: 100, h: 80, style: { background: "#C10503", mediaFit: "center" } },
+      { id: "bar", type: "shape", x: 0, y: 80, w: 100, h: 20, style: { background: "#c10503" } },
+      { id: "tab", type: "shape", x: 25, y: 80, w: 30, h: 20, style: { background: "#FFFFFF" } },
+      { id: "clock", type: "clock", x: 30, y: 80, w: 20, h: 20, style: { color: "#123456" } },
+      { id: "odd", type: "shape", x: 0, y: 0, w: 1, h: 1, style: { background: "rgba(0,0,0,0.5)" } },
+    ] as LayoutElement[];
+    expect(layoutColorSwatches(elements)).toEqual(["#c10503", "#123456", "#000000", "#ffffff"]);
+  });
+
+  it("houdt het aantal beperkt en heeft zonder kleuren alleen zwart en wit", () => {
+    expect(layoutColorSwatches([])).toEqual(["#000000", "#ffffff"]);
+    const many = Array.from({ length: 12 }, (_, i) => ({
+      id: `s${i}`,
+      type: "shape",
+      x: 0,
+      y: 0,
+      w: 1,
+      h: 1,
+      style: { background: `#0000${(i + 16).toString(16)}` },
+    })) as LayoutElement[];
+    expect(layoutColorSwatches(many, 5)).toHaveLength(5);
   });
 });

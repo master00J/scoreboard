@@ -514,3 +514,19 @@ export function setMediaFit(
     return { ...element, x };
   });
 }
+
+/**
+ * Snelkeuze voor de kleur naast een 16:9-clip: de kleuren die de indeling al gebruikt (vlakken eerst,
+ * dan tekst), daarna zwart en wit. Alleen `#rrggbb`, zonder dubbels, hoogstens `max` stuks.
+ */
+export function layoutColorSwatches(elements: readonly LayoutElement[], max = 8): string[] {
+  const seen: string[] = [];
+  const add = (raw: string | undefined) => {
+    const value = (raw ?? "").trim().toLowerCase();
+    if (/^#[0-9a-f]{6}$/.test(value) && !seen.includes(value)) seen.push(value);
+  };
+  for (const element of elements) add(element.style?.background);
+  for (const element of elements) add(element.style?.color);
+  const base = seen.filter((c) => c !== "#000000" && c !== "#ffffff").slice(0, Math.max(0, max - 2));
+  return [...base, "#000000", "#ffffff"];
+}
