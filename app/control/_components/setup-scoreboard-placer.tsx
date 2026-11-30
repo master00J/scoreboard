@@ -37,6 +37,7 @@ import {
   isStreamSurface,
   moveElementLayer,
   normalizeBox,
+  layoutColorSwatches,
   setMediaFit,
   sixteenByNineHeightPct,
   type AddableElementType,
@@ -917,6 +918,28 @@ export function SetupScoreboardPlacer({
                     ))}
                   </div>
                   <p className="mt-1 text-[11px] text-muted-foreground">{t("layoutEditor.mediaFitHelp")}</p>
+                  {active.style?.mediaFit ? (
+                    <div className="mt-2" data-media-side-color>
+                      {elementColor(t("layoutEditor.mediaSideColor"), "background", active)}
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        {layoutColorSwatches(elements).map((color) => (
+                          <button
+                            key={color}
+                            type="button"
+                            title={color}
+                            aria-label={`${t("layoutEditor.mediaSideColor")}: ${color}`}
+                            onClick={() => patchStyle(active.id, { background: color })}
+                            className={`h-6 w-6 rounded border ${
+                              toHex(active.style?.background, "").toLowerCase() === color
+                                ? "border-primary ring-2 ring-primary/40"
+                                : "border-border"
+                            }`}
+                            style={{ background: color }}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
                 </div>
               ) : null}
 
@@ -1063,7 +1086,7 @@ export function SetupScoreboardPlacer({
                     </label>
                   ) : null}
                 </>
-              ) : active.type !== "shotClock" ? (
+              ) : active.type !== "shotClock" && !(active.type === "media" && active.style?.mediaFit) ? (
                 elementColor(t("layoutEditor.background"), "background", active)
               ) : null}
             </div>
