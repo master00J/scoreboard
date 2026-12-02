@@ -136,7 +136,10 @@
     "shootoutAlreadyStarted": "The shootout has already started. Undo the kicks or clear the shootout to start again.",
     "shootoutWrongSide": "It is the other team’s turn.",
     "shootoutDecided": "The shootout is already decided.",
-    "presentationItemNotFound": "This item is no longer in the presentation."
+    "presentationItemNotFound": "This item is no longer in the presentation.",
+    "presentationListNotFound": "This presentation list no longer exists.",
+    "presentationListName": "Give the list a name.",
+    "presentationFirstListStays": "The first presentation list cannot be deleted."
   },
   "shell": {
     "title": "Stadium Control",
@@ -2430,7 +2433,7 @@
     "autoHelp": "A photo stays for its duration, a video plays to the end. Off: each item stays until you click Next.",
     "loop": "Start again after the last item",
     "audio": "Video sound",
-    "listTitle": "Presentation list",
+    "listTitle": "In this list",
     "listEmpty": "Nothing in the presentation yet. Add files or pick media from the library.",
     "addFiles": "Add files",
     "adding": "Adding…",
@@ -2446,6 +2449,25 @@
     "libraryTitle": "Media library",
     "search": "Search",
     "add": "Add",
-    "libraryEmpty": "No media found."
+    "libraryEmpty": "No media found.",
+    "firstListName": "Presentation",
+    "newListName": "List {{n}}",
+    "newList": "New list",
+    "listsTitle": "Presentation lists",
+    "listName": "List name",
+    "playList": "Play this list",
+    "restartList": "Start again from the beginning",
+    "deleteList": "Delete list",
+    "deleteListConfirm": "Delete the list “{{name}}”? The files stay in the media library.",
+    "playingList": "List: {{name}}",
+    "switchList": "Switch list",
+    "startListHelp": "Start this list right away from the first item",
+    "transition": "Transition",
+    "transitionDuration": "Duration (sec)",
+    "transition_none": "None (cut)",
+    "transition_fade": "Fade",
+    "transition_black": "Through black",
+    "transition_slide": "Slide",
+    "transition_zoom": "Zoom in"
   }
 }

@@ -356,6 +356,12 @@ model DisplayState {
   presentationLoop      Boolean  @default(true)
   /// Geluid van video's in de presentatie.
   presentationAudio     Boolean  @default(true)
+  /// Presentatielijst die speelt (Playlist.id); null = de eerste lijst (slot PRESENTATION).
+  presentationPlaylistId String?
+  /// Overgang tussen items: none, fade, black, slide of zoom.
+  presentationTransition String  @default("fade")
+  /// Duur van de overgang in milliseconden.
+  presentationTransitionMs Int   @default(800)
   updatedAt          DateTime  @updatedAt
 }
 

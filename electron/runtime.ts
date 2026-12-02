@@ -685,7 +685,8 @@ async function ensureBaseData() {
     await prisma.playlist.upsert({
       where: { slot: slot.slot },
       create: { slot: slot.slot, name: slot.name },
-      update: { name: slot.name },
+      // De eerste presentatielijst mag de club een eigen naam geven.
+      update: slot.slot === "PRESENTATION" ? {} : { name: slot.name },
     });
   }
 
