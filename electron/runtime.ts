@@ -678,6 +678,7 @@ async function ensureBaseData() {
     { slot: "HALFTIME", name: "Half-time" },
     { slot: "POSTMATCH", name: "Post-match" },
     { slot: "GOAL", name: "Goal celebrations" },
+    { slot: "PRESENTATION", name: "Presentation" },
   ] as const;
 
   for (const slot of slots) {
@@ -3761,6 +3762,18 @@ export async function apiRequest(req: DesktopApiRequest): Promise<DesktopApiResp
     }
 
     const playlistItemId = pathname.match(/^\/api\/playlists\/items\/([^/]+)$/)?.[1];
+    if (playlistItemId && method === "PATCH") {
+      // Eigen duur van een foto in deze lijst (presentatie); null = de duur van het bestand.
+      const body = parseJsonBody(req) as { durationOverrideSec?: unknown };
+      const raw = body.durationOverrideSec;
+      const durationOverrideSec =
+        raw === null ? null : typeof raw === "number" && Number.isFinite(raw) ? Math.min(86_400, Math.max(1, Math.round(raw))) : undefined;
+      if (durationOverrideSec === undefined) return json(400, { error: "durationOverrideSec" });
+      await prisma.playlistItem.update({ where: { id: playlistItemId }, data: { durationOverrideSec } });
+      await touchState();
+      await broadcastDisplayState();
+      return json(200, { ok: true });
+    }
     if (playlistItemId && method === "DELETE") {
       await prisma.playlistItem.delete({ where: { id: playlistItemId } });
       await touchState();

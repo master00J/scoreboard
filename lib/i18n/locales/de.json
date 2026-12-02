@@ -135,7 +135,8 @@
     "shootoutNotStarted": "Es läuft kein Elfmeterschießen.",
     "shootoutAlreadyStarted": "Das Elfmeterschießen läuft bereits. Mach die Schüsse rückgängig oder lösche es, um neu zu beginnen.",
     "shootoutWrongSide": "Das andere Team ist an der Reihe.",
-    "shootoutDecided": "Das Elfmeterschießen ist bereits entschieden."
+    "shootoutDecided": "Das Elfmeterschießen ist bereits entschieden.",
+    "presentationItemNotFound": "Dieses Element ist nicht mehr in der Präsentation."
   },
   "shell": {
     "title": "Stadium Control",
@@ -206,7 +207,10 @@
     "panelTaller": "Block höher machen",
     "panelShorter": "Block niedriger machen",
     "resetPanelHeight": "Blockhöhe zurücksetzen",
-    "columnWidths": "Spalten {{left}}% · {{center}}% · {{right}}%"
+    "columnWidths": "Spalten {{left}}% · {{center}}% · {{right}}%",
+    "toPresentation": "Präsentation",
+    "toMatch": "Spiel",
+    "toPresentationConfirm": "Ein Spiel läuft. Der Stadionbildschirm zeigt dann die Präsentation statt der Anzeigetafel; das Spiel läuft im Hintergrund weiter. Fortfahren?"
   },
   "panels": {
     "music": "Musik",
@@ -2405,5 +2409,43 @@
     "errorInPlay": "Dieses Spiel läuft gerade. Importieren Sie das Paket vor oder nach dem Spiel.",
     "errorNotFound": "Dieses Spiel gibt es nicht mehr.",
     "errorFailed": "Etwas ist schiefgelaufen. Es wurde nichts geändert."
+  },
+  "startup": {
+    "title": "Was steht heute an?",
+    "match": "Spiel",
+    "matchHint": "Anzeigetafel, Sponsoren und alles für ein Spiel.",
+    "presentation": "Präsentation",
+    "presentationHint": "Nur Medien auf dem Bildschirm, ohne Anzeigetafel."
+  },
+  "presentation": {
+    "title": "Präsentation",
+    "intro": "Der Stadionbildschirm zeigt nur diese Medien, ohne Anzeigetafel. Ein laufendes Spiel läuft im Hintergrund weiter.",
+    "onScreen": "Auf dem Bildschirm",
+    "nothing": "Schwarzer Bildschirm",
+    "prev": "Zurück",
+    "start": "Start",
+    "next": "Weiter",
+    "black": "Schwarz",
+    "auto": "Automatisch weiter",
+    "autoHelp": "Ein Foto bleibt für seine Dauer stehen, ein Video läuft bis zum Ende. Aus: Jedes Element bleibt stehen, bis du auf Weiter klickst.",
+    "loop": "Nach dem letzten Element neu beginnen",
+    "audio": "Ton der Videos",
+    "listTitle": "Präsentationsliste",
+    "listEmpty": "Noch nichts in der Präsentation. Füge Dateien hinzu oder wähle Medien aus der Bibliothek.",
+    "addFiles": "Dateien hinzufügen",
+    "adding": "Wird hinzugefügt…",
+    "addFailed": "{{name}} konnte nicht hinzugefügt werden.",
+    "show": "Zeigen",
+    "moveUp": "Nach oben",
+    "moveDown": "Nach unten",
+    "remove": "Aus der Präsentation entfernen",
+    "video": "Video",
+    "image": "Foto",
+    "seconds": "s",
+    "durationLabel": "Dauer des Fotos in Sekunden",
+    "libraryTitle": "Medienbibliothek",
+    "search": "Suchen",
+    "add": "Hinzufügen",
+    "libraryEmpty": "Keine Medien gefunden."
   }
 }

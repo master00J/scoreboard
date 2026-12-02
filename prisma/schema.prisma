@@ -343,6 +343,19 @@ model DisplayState {
   /// Time-cues zonder aftrap (Voor wedstrijd) en na Full time: zelfde anker voor LED en HUD.
   preMatchStartedAt     DateTime?
   postMatchStartedAt    DateTime?
+  /// Presentatie: het stadionscherm toont alleen media uit de PRESENTATION-afspeellijst, geen scorebord.
+  /// Staat los van `mode`, zodat geen wedstrijdactie (goal, wissel, rust) het scherm kan overnemen.
+  presentationActive    Boolean  @default(false)
+  /// PlaylistItem dat nu op het scherm staat; null = zwart.
+  presentationItemId    String?
+  /// Telt op bij elke vertoning, zodat dezelfde clip opnieuw start en een oud einde-signaal genegeerd wordt.
+  presentationPlayKey   Int      @default(0)
+  /// Na een foto of video vanzelf naar het volgende item.
+  presentationAuto      Boolean  @default(true)
+  /// Na het laatste item opnieuw beginnen (anders zwart).
+  presentationLoop      Boolean  @default(true)
+  /// Geluid van video's in de presentatie.
+  presentationAudio     Boolean  @default(true)
   updatedAt          DateTime  @updatedAt
 }
 

@@ -135,7 +135,8 @@
     "shootoutNotStarted": "No penalty shootout is running.",
     "shootoutAlreadyStarted": "The shootout has already started. Undo the kicks or clear the shootout to start again.",
     "shootoutWrongSide": "It is the other team’s turn.",
-    "shootoutDecided": "The shootout is already decided."
+    "shootoutDecided": "The shootout is already decided.",
+    "presentationItemNotFound": "This item is no longer in the presentation."
   },
   "shell": {
     "title": "Stadium Control",
@@ -206,7 +207,10 @@
     "panelTaller": "Make block taller",
     "panelShorter": "Make block shorter",
     "resetPanelHeight": "Reset block height",
-    "columnWidths": "Columns {{left}}% · {{center}}% · {{right}}%"
+    "columnWidths": "Columns {{left}}% · {{center}}% · {{right}}%",
+    "toPresentation": "Presentation",
+    "toMatch": "Match",
+    "toPresentationConfirm": "A match is running. The stadium screen will show the presentation instead of the scoreboard; the match continues in the background. Continue?"
   },
   "panels": {
     "music": "Music",
@@ -2405,5 +2409,43 @@
     "errorInPlay": "This match is in progress. Import the package before or after the match.",
     "errorNotFound": "This match no longer exists.",
     "errorFailed": "Something went wrong. Nothing was changed."
+  },
+  "startup": {
+    "title": "What are you doing today?",
+    "match": "Match",
+    "matchHint": "Scoreboard, sponsors and everything for a match.",
+    "presentation": "Presentation",
+    "presentationHint": "Only media on the screen, without a scoreboard."
+  },
+  "presentation": {
+    "title": "Presentation",
+    "intro": "The stadium screen shows only this media, without a scoreboard. A match that is still running continues in the background.",
+    "onScreen": "On screen",
+    "nothing": "Black screen",
+    "prev": "Previous",
+    "start": "Start",
+    "next": "Next",
+    "black": "Black",
+    "auto": "Advance automatically",
+    "autoHelp": "A photo stays for its duration, a video plays to the end. Off: each item stays until you click Next.",
+    "loop": "Start again after the last item",
+    "audio": "Video sound",
+    "listTitle": "Presentation list",
+    "listEmpty": "Nothing in the presentation yet. Add files or pick media from the library.",
+    "addFiles": "Add files",
+    "adding": "Adding…",
+    "addFailed": "{{name}} could not be added.",
+    "show": "Show",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "remove": "Remove from the presentation",
+    "video": "Video",
+    "image": "Photo",
+    "seconds": "sec",
+    "durationLabel": "Photo duration in seconds",
+    "libraryTitle": "Media library",
+    "search": "Search",
+    "add": "Add",
+    "libraryEmpty": "No media found."
   }
 }

@@ -135,7 +135,8 @@
     "shootoutNotStarted": "Nessuna serie di rigori in corso.",
     "shootoutAlreadyStarted": "La serie è già iniziata. Annulla i tiri o cancella la serie per ricominciare.",
     "shootoutWrongSide": "Tocca all’altra squadra.",
-    "shootoutDecided": "La serie è già decisa."
+    "shootoutDecided": "La serie è già decisa.",
+    "presentationItemNotFound": "Questo elemento non è più nella presentazione."
   },
   "shell": {
     "title": "Stadium Control",
@@ -206,7 +207,10 @@
     "moreControlsHint": "Tutti i controlli specialistici restano disponibili direttamente qui.",
     "dragPanel": "Trascina per cambiare l’ordine",
     "dropAtTop": "Posiziona in cima a questa colonna",
-    "dropAtBottom": "Rilascia qui per posizionare in fondo"
+    "dropAtBottom": "Rilascia qui per posizionare in fondo",
+    "toPresentation": "Presentazione",
+    "toMatch": "Partita",
+    "toPresentationConfirm": "C’è una partita in corso. Lo schermo dello stadio mostrerà la presentazione invece del tabellone; la partita continua in background. Continuare?"
   },
   "panels": {
     "music": "Musica",
@@ -2405,5 +2409,43 @@
     "errorInPlay": "Questa partita è in corso. Importa il pacchetto prima o dopo la partita.",
     "errorNotFound": "Questa partita non esiste più.",
     "errorFailed": "Qualcosa è andato storto. Non è stato modificato nulla."
+  },
+  "startup": {
+    "title": "Cosa fai oggi?",
+    "match": "Partita",
+    "matchHint": "Tabellone, sponsor e tutto per una partita.",
+    "presentation": "Presentazione",
+    "presentationHint": "Solo media sullo schermo, senza tabellone."
+  },
+  "presentation": {
+    "title": "Presentazione",
+    "intro": "Lo schermo dello stadio mostra solo questi media, senza tabellone. Una partita in corso continua in background.",
+    "onScreen": "Sullo schermo",
+    "nothing": "Schermo nero",
+    "prev": "Precedente",
+    "start": "Avvia",
+    "next": "Successivo",
+    "black": "Nero",
+    "auto": "Avanza automaticamente",
+    "autoHelp": "Una foto resta per la sua durata, un video viene riprodotto fino alla fine. Disattivato: ogni elemento resta finché non clicchi su Successivo.",
+    "loop": "Ricomincia dopo l’ultimo elemento",
+    "audio": "Audio dei video",
+    "listTitle": "Elenco della presentazione",
+    "listEmpty": "Ancora niente nella presentazione. Aggiungi file o scegli media dalla libreria.",
+    "addFiles": "Aggiungi file",
+    "adding": "Aggiunta in corso…",
+    "addFailed": "Impossibile aggiungere {{name}}.",
+    "show": "Mostra",
+    "moveUp": "Sposta su",
+    "moveDown": "Sposta giù",
+    "remove": "Togli dalla presentazione",
+    "video": "Video",
+    "image": "Foto",
+    "seconds": "s",
+    "durationLabel": "Durata della foto in secondi",
+    "libraryTitle": "Libreria media",
+    "search": "Cerca",
+    "add": "Aggiungi",
+    "libraryEmpty": "Nessun media trovato."
   }
 }
