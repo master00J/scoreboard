@@ -113,6 +113,7 @@ const EMPTY_PLAYLISTS: Record<PlaylistSlot, Playlist | null> = {
   HALFTIME: null,
   POSTMATCH: null,
   GOAL: null,
+  PRESENTATION: null,
 };
 
 export function useSponsorPhaseHud(match: Match | null): SponsorPhaseHudModel {

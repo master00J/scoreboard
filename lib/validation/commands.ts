@@ -187,6 +187,22 @@ export const CommandSchema = z.discriminatedUnion("type", [
     enabled: z.boolean(),
   }),
   z.object({ type: z.literal("display:requestSnapshot") }),
+  /** Presentatie aan of uit: aan toont het stadionscherm alleen de presentatie, geen scorebord. */
+  z.object({ type: z.literal("presentation:setActive"), active: z.boolean() }),
+  /** Dit item uit de presentatielijst op het scherm; null = zwart. */
+  z.object({ type: z.literal("presentation:show"), itemId: z.string().nullable() }),
+  z.object({
+    type: z.literal("presentation:step"),
+    direction: z.enum(["next", "prev"]),
+    /** Vanzelf verder na een item: alleen als die vertoning nog op het scherm staat. */
+    expectPlayKey: z.number().int().optional(),
+  }),
+  z.object({
+    type: z.literal("presentation:setOptions"),
+    auto: z.boolean().optional(),
+    loop: z.boolean().optional(),
+    audio: z.boolean().optional(),
+  }),
   z.object({
     type: z.literal("display:setSafeMode"),
     enabled: z.boolean(),

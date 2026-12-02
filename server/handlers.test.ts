@@ -910,3 +910,70 @@ describe("strafschoppenreeks", () => {
     await expect(run({ type: "shootout:start", firstSide: "home" })).rejects.toThrow(/shootoutNotActive/);
   });
 });
+
+describe("presentatie", () => {
+  async function seedPresentation(count: number) {
+    await prisma.playlistItem.deleteMany();
+    const playlist = await prisma.playlist.upsert({
+      where: { slot: "PRESENTATION" },
+      create: { slot: "PRESENTATION", name: "Presentation" },
+      update: {},
+    });
+    const ids: string[] = [];
+    for (let i = 0; i < count; i += 1) {
+      const media = await prisma.mediaItem.create({
+        data: { type: "IMAGE", path: `slide-${i}.png`, title: `Slide ${i}`, durationSec: 5 },
+      });
+      const item = await prisma.playlistItem.create({
+        data: { playlistId: playlist.id, mediaId: media.id, order: count - 1 - i },
+      });
+      ids.unshift(item.id);
+    }
+    return ids;
+  }
+
+  it("staat los van de wedstrijd: aan en uit laat modus en klok staan", async () => {
+    const m = await seedMatch("FOOTBALL");
+    await run({ type: "display:setMode", mode: "SPONSOR_ROTATION" });
+    await run({ type: "presentation:setActive", active: true });
+    expect(await state()).toMatchObject({ presentationActive: true, presentationItemId: null, mode: "SPONSOR_ROTATION", matchId: m.id });
+    // Een goal tijdens de presentatie verandert de modus, maar de presentatie blijft aan.
+    await run({ type: "display:setMode", mode: "GOAL" });
+    expect(await state()).toMatchObject({ presentationActive: true, mode: "GOAL" });
+    await run({ type: "presentation:setActive", active: false });
+    expect(await state()).toMatchObject({ presentationActive: false, mode: "GOAL", matchId: m.id });
+  });
+
+  it("speelt de lijst in volgorde en wordt zwart na het einde zonder herhalen", async () => {
+    const ids = await seedPresentation(2);
+    await run({ type: "presentation:setActive", active: true });
+    await run({ type: "presentation:setOptions", loop: false });
+    await run({ type: "presentation:step", direction: "next" });
+    expect((await state()).presentationItemId).toBe(ids[0]);
+    await run({ type: "presentation:step", direction: "next" });
+    expect((await state()).presentationItemId).toBe(ids[1]);
+    await run({ type: "presentation:step", direction: "next" });
+    expect((await state()).presentationItemId).toBeNull();
+    await run({ type: "presentation:setOptions", loop: true });
+    await run({ type: "presentation:show", itemId: ids[1] });
+    await run({ type: "presentation:step", direction: "next" });
+    expect((await state()).presentationItemId).toBe(ids[0]);
+  });
+
+  it("negeert een einde-signaal van een vertoning die al vervangen is", async () => {
+    const ids = await seedPresentation(3);
+    await run({ type: "presentation:show", itemId: ids[0] });
+    const key = (await state()).presentationPlayKey;
+    await run({ type: "presentation:show", itemId: ids[2] });
+    await run({ type: "presentation:step", direction: "next", expectPlayKey: key });
+    expect((await state()).presentationItemId).toBe(ids[2]);
+    const fresh = (await state()).presentationPlayKey;
+    await run({ type: "presentation:step", direction: "prev", expectPlayKey: fresh });
+    expect((await state()).presentationItemId).toBe(ids[1]);
+  });
+
+  it("weigert een item dat niet in de presentatie staat", async () => {
+    await seedPresentation(1);
+    await expect(run({ type: "presentation:show", itemId: "bestaat-niet" })).rejects.toThrow(/presentationItemNotFound/);
+  });
+});

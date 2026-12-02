@@ -135,7 +135,8 @@
     "shootoutNotStarted": "Er loopt geen strafschoppenreeks.",
     "shootoutAlreadyStarted": "De reeks is al begonnen. Draai de trappen terug of wis de reeks om opnieuw te beginnen.",
     "shootoutWrongSide": "Het andere team is aan de beurt.",
-    "shootoutDecided": "De reeks is al beslist."
+    "shootoutDecided": "De reeks is al beslist.",
+    "presentationItemNotFound": "Dit item staat niet meer in de presentatie."
   },
   "shell": {
     "title": "Stadium Control",
@@ -206,7 +207,10 @@
     "panelTaller": "Blok hoger maken",
     "panelShorter": "Blok lager maken",
     "resetPanelHeight": "Hoogte van het blok resetten",
-    "columnWidths": "Kolommen {{left}}% · {{center}}% · {{right}}%"
+    "columnWidths": "Kolommen {{left}}% · {{center}}% · {{right}}%",
+    "toPresentation": "Presentatie",
+    "toMatch": "Wedstrijd",
+    "toPresentationConfirm": "Er loopt een wedstrijd. Het stadionscherm toont dan de presentatie in plaats van het scorebord; de wedstrijd loopt op de achtergrond door. Doorgaan?"
   },
   "panels": {
     "music": "Muziek",
@@ -2405,5 +2409,43 @@
     "errorInPlay": "Deze wedstrijd is nu bezig. Lees het pakket in vóór of na de wedstrijd.",
     "errorNotFound": "Deze wedstrijd bestaat niet meer.",
     "errorFailed": "Er ging iets mis. Er is niets gewijzigd."
+  },
+  "startup": {
+    "title": "Wat ga je doen?",
+    "match": "Wedstrijd",
+    "matchHint": "Scorebord, sponsors en alles voor een wedstrijd.",
+    "presentation": "Presentatie",
+    "presentationHint": "Alleen media op het scherm, zonder scorebord."
+  },
+  "presentation": {
+    "title": "Presentatie",
+    "intro": "Het stadionscherm toont alleen deze media, zonder scorebord. Een wedstrijd die nog loopt, gaat op de achtergrond door.",
+    "onScreen": "Op het scherm",
+    "nothing": "Zwart scherm",
+    "prev": "Vorige",
+    "start": "Start",
+    "next": "Volgende",
+    "black": "Zwart",
+    "auto": "Automatisch verder",
+    "autoHelp": "Een foto blijft zijn duur staan, een video speelt tot het einde. Uit: elk item blijft staan tot je op Volgende klikt.",
+    "loop": "Opnieuw beginnen na het laatste item",
+    "audio": "Geluid van video's",
+    "listTitle": "Presentatielijst",
+    "listEmpty": "Nog niets in de presentatie. Voeg bestanden toe of kies media uit de bibliotheek.",
+    "addFiles": "Bestanden toevoegen",
+    "adding": "Bezig met toevoegen…",
+    "addFailed": "{{name}} kon niet toegevoegd worden.",
+    "show": "Toon",
+    "moveUp": "Omhoog",
+    "moveDown": "Omlaag",
+    "remove": "Uit de presentatie halen",
+    "video": "Video",
+    "image": "Foto",
+    "seconds": "sec",
+    "durationLabel": "Duur van de foto in seconden",
+    "libraryTitle": "Mediabibliotheek",
+    "search": "Zoeken",
+    "add": "Toevoegen",
+    "libraryEmpty": "Geen media gevonden."
   }
 }

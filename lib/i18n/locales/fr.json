@@ -135,7 +135,8 @@
     "shootoutNotStarted": "Aucune séance de tirs au but en cours.",
     "shootoutAlreadyStarted": "La séance a déjà commencé. Annulez les tirs ou effacez la séance pour recommencer.",
     "shootoutWrongSide": "C’est au tour de l’autre équipe.",
-    "shootoutDecided": "La séance est déjà terminée."
+    "shootoutDecided": "La séance est déjà terminée.",
+    "presentationItemNotFound": "Cet élément ne fait plus partie de la présentation."
   },
   "shell": {
     "title": "Stadium Control",
@@ -206,7 +207,10 @@
     "panelTaller": "Allonger le bloc",
     "panelShorter": "Raccourcir le bloc",
     "resetPanelHeight": "Réinitialiser la hauteur du bloc",
-    "columnWidths": "Colonnes {{left}} % · {{center}} % · {{right}} %"
+    "columnWidths": "Colonnes {{left}} % · {{center}} % · {{right}} %",
+    "toPresentation": "Présentation",
+    "toMatch": "Match",
+    "toPresentationConfirm": "Un match est en cours. L’écran du stade affichera la présentation au lieu du tableau de score ; le match continue en arrière-plan. Continuer ?"
   },
   "panels": {
     "music": "Musique",
@@ -2405,5 +2409,43 @@
     "errorInPlay": "Ce match est en cours. Importez le paquet avant ou après le match.",
     "errorNotFound": "Ce match n’existe plus.",
     "errorFailed": "Un problème est survenu. Rien n’a été modifié."
+  },
+  "startup": {
+    "title": "Que faites-vous aujourd’hui ?",
+    "match": "Match",
+    "matchHint": "Tableau de score, sponsors et tout pour un match.",
+    "presentation": "Présentation",
+    "presentationHint": "Uniquement des médias à l’écran, sans tableau de score."
+  },
+  "presentation": {
+    "title": "Présentation",
+    "intro": "L’écran du stade affiche uniquement ces médias, sans tableau de score. Un match en cours continue en arrière-plan.",
+    "onScreen": "À l’écran",
+    "nothing": "Écran noir",
+    "prev": "Précédent",
+    "start": "Démarrer",
+    "next": "Suivant",
+    "black": "Noir",
+    "auto": "Avancer automatiquement",
+    "autoHelp": "Une photo reste affichée pendant sa durée, une vidéo joue jusqu’à la fin. Désactivé : chaque élément reste jusqu’à ce que vous cliquiez sur Suivant.",
+    "loop": "Recommencer après le dernier élément",
+    "audio": "Son des vidéos",
+    "listTitle": "Liste de présentation",
+    "listEmpty": "Rien dans la présentation pour l’instant. Ajoutez des fichiers ou choisissez des médias dans la bibliothèque.",
+    "addFiles": "Ajouter des fichiers",
+    "adding": "Ajout en cours…",
+    "addFailed": "{{name}} n’a pas pu être ajouté.",
+    "show": "Afficher",
+    "moveUp": "Monter",
+    "moveDown": "Descendre",
+    "remove": "Retirer de la présentation",
+    "video": "Vidéo",
+    "image": "Photo",
+    "seconds": "s",
+    "durationLabel": "Durée de la photo en secondes",
+    "libraryTitle": "Médiathèque",
+    "search": "Rechercher",
+    "add": "Ajouter",
+    "libraryEmpty": "Aucun média trouvé."
   }
 }

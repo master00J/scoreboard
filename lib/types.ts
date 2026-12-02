@@ -257,7 +257,9 @@ export type PlaylistSlot =
   | "PREMATCH"
   | "HALFTIME"
   | "POSTMATCH"
-  | "GOAL";
+  | "GOAL"
+  /** Presentatie: media zonder scorebord. */
+  | "PRESENTATION";
 
 export type Playlist = {
   id: string;

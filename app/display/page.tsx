@@ -139,6 +139,7 @@ import { SponsorBudgetRotation } from "./_modes/sponsor-budget-rotation";
 import { HalfTimeMode, FullTimeMode } from "./_modes/halftime-fulltime";
 import { TimeoutOverlay } from "./_modes/timeout-overlay";
 import { DisplayExtrasLayer } from "./_modes/display-extras-overlay";
+import { PresentationScreen } from "./_modes/presentation";
 import { ShootoutOverlay } from "./_modes/shootout-overlay";
 import { RafcShootout } from "./_modes/rafc/rafc-shootout";
 import { parseShootout, shootoutScreenBlock } from "@/lib/penalty-shootout";
@@ -212,6 +213,8 @@ export default function DisplayPage({ embedInControl = false }: { embedInControl
   useEffect(() => {
     if (previewIframe || embedInControl) return;
     return onDisplayHorn((payload) => {
+      // In de presentatie is er geen wedstrijd op het scherm, dus ook geen zoemer.
+      if (useDisplayStore.getState().state?.presentationActive) return;
       void playHornSound(payload.reason);
     });
   }, [previewIframe, embedInControl]);
@@ -231,6 +234,7 @@ export default function DisplayPage({ embedInControl = false }: { embedInControl
     HALFTIME: null,
     POSTMATCH: null,
     GOAL: null,
+    PRESENTATION: null,
   });
   const [allPlayers, setAllPlayers] = useState<Record<string, Player>>({});
   const [activeMedia, setActiveMedia] = useState<MediaItem | null>(null);
@@ -540,6 +544,7 @@ export default function DisplayPage({ embedInControl = false }: { embedInControl
           HALFTIME: null,
           POSTMATCH: null,
           GOAL: null,
+          PRESENTATION: null,
         };
         for (const p of list) {
           map[p.slot as PlaylistSlot] = p;
@@ -1841,6 +1846,44 @@ export default function DisplayPage({ embedInControl = false }: { embedInControl
     rotationBudgetSeconds,
     sponsorWindow,
   ]);
+
+  /**
+   * Presentatie: het scherm toont alleen de presentatie. De wedstrijd (modus, klok, sponsors)
+   * loopt eronder gewoon door en komt terug zodra de presentatie uit gaat.
+   */
+  if (state?.presentationActive) {
+    const presentationPlayKey = state.presentationPlayKey;
+    const presentationItem =
+      playlists.PRESENTATION?.items.find((item) => item.id === state.presentationItemId) ?? null;
+    const drivesPresentation = !embedInControl && !previewIframe;
+    return (
+      <ScaleContainer
+        variant={embedInControl ? "embedded" : "fullscreen"}
+        width={displayCanvas.width}
+        height={displayCanvas.height}
+        scalingMode={displayCanvas.mode}
+        safeZoneVisible={false}
+        safeZoneMarginPx={displayCanvas.safeZoneMarginPx}
+      >
+        {!embedInControl && <DisplayWatchdog />}
+        <PresentationScreen
+          item={presentationItem}
+          playKey={presentationPlayKey}
+          audio={state.presentationAudio && drivesPresentation}
+          onFinished={
+            state.presentationAuto && drivesPresentation
+              ? () =>
+                  void sendCommand({
+                    type: "presentation:step",
+                    direction: "next",
+                    expectPlayKey: presentationPlayKey,
+                  })
+              : undefined
+          }
+        />
+      </ScaleContainer>
+    );
+  }
 
   return (
     <ScaleContainer

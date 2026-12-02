@@ -24,6 +24,13 @@ import { CrashRecoveryBanner } from "./_components/crash-recovery";
 import { SponsorPhaseHud } from "./_components/sponsor-phase-hud";
 import { UpdateNudgeBanner } from "./_components/update-nudge-banner";
 import { LicenseActivationGate } from "./_components/license-activation-gate";
+import { PresentationPanel } from "./_components/presentation-panel";
+import {
+  StartupModeChooser,
+  readAppMode,
+  rememberAppMode,
+  type AppMode,
+} from "./_components/startup-mode-chooser";
 import type { AppSettings, Match, Team } from "@/lib/types";
 import type { MobileBridgeInfo } from "@/lib/desktop-bridge";
 import { isFullMatch } from "@/lib/is-full-match";
@@ -46,6 +53,8 @@ import {
   FileBarChart,
   Gauge,
   Images,
+  Presentation,
+  Trophy,
   MonitorUp,
   Plus,
   Radio,
@@ -66,12 +75,35 @@ export default function ControlPage() {
   const [mobileBridge, setMobileBridge] = useState<MobileBridgeInfo | null>(null);
   const [activeTab, setActiveTab] = useState("match");
   const [newMatchOpen, setNewMatchOpen] = useState(false);
+  /** Wedstrijd of presentatie; null = nog niet gekozen bij deze start. */
+  const [appMode, setAppMode] = useState<AppMode | null>(() =>
+    typeof window === "undefined" ? null : readAppMode(),
+  );
   const { data: match, reload: reloadMatch } = useApi<Match>(
     state?.matchId ? `/api/matches/${state.matchId}` : null,
   );
   const { data: teams, reload: reloadTeams } = useApi<Team[]>("/api/teams");
   const { data: settings, reload: reloadSettings } = useApi<AppSettings>("/api/settings");
   const homeTeam = (teams ?? []).find((team) => team.id === settings?.homeTeamId) ?? null;
+
+  /**
+   * Presentatie zet het stadionscherm op alleen media; de wedstrijd loopt eronder door. Wedstrijd
+   * kiezen zet een presentatie die nog aan stond uit, en verandert verder niets.
+   */
+  function chooseMode(mode: AppMode) {
+    if (
+      mode === "presentation" &&
+      appMode !== "presentation" &&
+      isMatchInPlay(isFullMatch(match) ? match : null) &&
+      !confirm(t("shell.toPresentationConfirm"))
+    ) {
+      return;
+    }
+    rememberAppMode(mode);
+    setAppMode(mode);
+    const active = mode === "presentation";
+    if (state?.presentationActive !== active) void sendCommand({ type: "presentation:setActive", active });
+  }
 
   const interfaceStore = parseInterfaceProfileStore(settings?.interfaceProfilesJson);
   const [draftProfile, setDraftProfile] = useState<InterfaceProfile | null>(null);
@@ -193,7 +225,9 @@ export default function ControlPage() {
             <div className="text-[10px] font-bold uppercase tracking-[0.22em] text-primary">
               {CLUB_BRAND ? `${t("shell.clubName")} · ${t("shell.title")}` : t("shell.title")}
             </div>
-            {isFullMatch(match) ? (
+            {appMode === "presentation" ? (
+              <h1 className="truncate text-base font-black sm:text-xl">{t("presentation.title")}</h1>
+            ) : isFullMatch(match) ? (
               <div className="flex min-w-0 items-baseline gap-2">
                 <h1 className="truncate text-base font-black sm:text-xl">
                   {match.homeTeam.name}
@@ -231,10 +265,27 @@ export default function ControlPage() {
               {connected ? t("common.connected") : t("common.disconnected")}
             </span>
           </span>
+          {appMode !== "presentation" ? (
           <span className="hidden h-8 items-center rounded-lg border border-border bg-background/70 px-2.5 text-xs font-mono text-muted-foreground md:inline-flex">
             {t("shell.mode")}:
             <strong className="ml-1 text-foreground">{state?.mode ?? "…"}</strong>
           </span>
+          ) : null}
+          {appMode ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-8 gap-2"
+              data-switch-app-mode
+              onClick={() => chooseMode(appMode === "presentation" ? "match" : "presentation")}
+            >
+              {appMode === "presentation" ? <Trophy className="size-4" /> : <Presentation className="size-4" />}
+              <span className="hidden sm:inline">
+                {appMode === "presentation" ? t("shell.toMatch") : t("shell.toPresentation")}
+              </span>
+            </Button>
+          ) : null}
           <FeatureRequestButton />
           <Button
             type="button"
@@ -249,6 +300,12 @@ export default function ControlPage() {
         </div>
       </header>
 
+      {appMode === null ? (
+        <StartupModeChooser onChoose={chooseMode} />
+      ) : appMode === "presentation" ? (
+        <PresentationPanel />
+      ) : (
+      <>
       <div className="shrink-0">
         <CrashRecoveryBanner />
       </div>
@@ -399,6 +456,8 @@ export default function ControlPage() {
       </Tabs>
 
       <GoalScorerOverlay match={isFullMatch(match) ? match : null} />
+      </>
+      )}
 
       {newMatchOpen && teams && (
         <MatchDialog

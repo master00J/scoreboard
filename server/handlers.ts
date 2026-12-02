@@ -78,6 +78,7 @@ import {
 } from "../lib/penalty-shootout";
 import { nextStateUpdatedAt } from "../lib/state-updated-at";
 import { manualMediaHoldPatch } from "../lib/manual-media-hold";
+import { PRESENTATION_SLOT, presentationStep } from "../lib/presentation";
 import type { SubPair } from "./match-lineup";
 import {
   applySubToFieldRoster,
@@ -1675,6 +1676,61 @@ export async function handleCommand(cmd: Command, db: Db = prisma): Promise<Comm
       return { ok: true };
     }
     case "display:requestSnapshot": {
+      return { ok: true };
+    }
+    case "presentation:setActive": {
+      const s = await getState(db);
+      if (s.presentationActive === cmd.active) return { ok: true };
+      // Uit: het scherm valt terug op wat de wedstrijdmodus al toonde. Aan: begint zwart.
+      await updateState(db, {
+        presentationActive: cmd.active,
+        presentationItemId: null,
+        presentationPlayKey: s.presentationPlayKey + 1,
+      });
+      return { ok: true };
+    }
+    case "presentation:show": {
+      const s = await getState(db);
+      if (cmd.itemId) {
+        const item = await db.playlistItem.findFirst({
+          where: { id: cmd.itemId, playlist: { slot: PRESENTATION_SLOT } },
+          select: { id: true },
+        });
+        if (!item) cmdErr("presentationItemNotFound");
+      }
+      await updateState(db, {
+        presentationItemId: cmd.itemId,
+        presentationPlayKey: s.presentationPlayKey + 1,
+      });
+      return { ok: true };
+    }
+    case "presentation:step": {
+      const s = await getState(db);
+      // Een einde-signaal van een vertoning die al vervangen is, verandert niets.
+      if (cmd.expectPlayKey !== undefined && cmd.expectPlayKey !== s.presentationPlayKey) return { ok: true };
+      const items = await db.playlistItem.findMany({
+        where: { playlist: { slot: PRESENTATION_SLOT } },
+        orderBy: { order: "asc" },
+        select: { id: true },
+      });
+      const nextId = presentationStep(
+        items.map((item) => item.id),
+        s.presentationItemId,
+        cmd.direction,
+        s.presentationLoop,
+      );
+      await updateState(db, {
+        presentationItemId: nextId,
+        presentationPlayKey: s.presentationPlayKey + 1,
+      });
+      return { ok: true };
+    }
+    case "presentation:setOptions": {
+      await updateState(db, {
+        ...(cmd.auto !== undefined ? { presentationAuto: cmd.auto } : {}),
+        ...(cmd.loop !== undefined ? { presentationLoop: cmd.loop } : {}),
+        ...(cmd.audio !== undefined ? { presentationAudio: cmd.audio } : {}),
+      });
       return { ok: true };
     }
     case "event:undo": {
