@@ -136,7 +136,10 @@
     "shootoutAlreadyStarted": "De reeks is al begonnen. Draai de trappen terug of wis de reeks om opnieuw te beginnen.",
     "shootoutWrongSide": "Het andere team is aan de beurt.",
     "shootoutDecided": "De reeks is al beslist.",
-    "presentationItemNotFound": "Dit item staat niet meer in de presentatie."
+    "presentationItemNotFound": "Dit item staat niet meer in de presentatie.",
+    "presentationListNotFound": "Deze presentatielijst bestaat niet meer.",
+    "presentationListName": "Geef de lijst een naam.",
+    "presentationFirstListStays": "De eerste presentatielijst kan niet verwijderd worden."
   },
   "shell": {
     "title": "Stadium Control",
@@ -2430,7 +2433,7 @@
     "autoHelp": "Een foto blijft zijn duur staan, een video speelt tot het einde. Uit: elk item blijft staan tot je op Volgende klikt.",
     "loop": "Opnieuw beginnen na het laatste item",
     "audio": "Geluid van video's",
-    "listTitle": "Presentatielijst",
+    "listTitle": "In deze lijst",
     "listEmpty": "Nog niets in de presentatie. Voeg bestanden toe of kies media uit de bibliotheek.",
     "addFiles": "Bestanden toevoegen",
     "adding": "Bezig met toevoegen…",
@@ -2446,6 +2449,25 @@
     "libraryTitle": "Mediabibliotheek",
     "search": "Zoeken",
     "add": "Toevoegen",
-    "libraryEmpty": "Geen media gevonden."
+    "libraryEmpty": "Geen media gevonden.",
+    "firstListName": "Presentatie",
+    "newListName": "Lijst {{n}}",
+    "newList": "Nieuwe lijst",
+    "listsTitle": "Presentatielijsten",
+    "listName": "Naam van de lijst",
+    "playList": "Deze lijst afspelen",
+    "restartList": "Opnieuw vanaf het begin",
+    "deleteList": "Lijst verwijderen",
+    "deleteListConfirm": "Lijst “{{name}}” verwijderen? De bestanden blijven in de mediabibliotheek.",
+    "playingList": "Lijst: {{name}}",
+    "switchList": "Wissel van lijst",
+    "startListHelp": "Start deze lijst meteen vanaf het eerste item",
+    "transition": "Overgang",
+    "transitionDuration": "Duur (sec)",
+    "transition_none": "Geen (direct)",
+    "transition_fade": "Vervagen",
+    "transition_black": "Via zwart",
+    "transition_slide": "Schuiven",
+    "transition_zoom": "Inzoomen"
   }
 }

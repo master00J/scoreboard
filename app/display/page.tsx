@@ -30,6 +30,7 @@ import type {
   MediaItem,
   Player,
   Playlist,
+  PlaylistItemFull,
   PlaylistSlot,
   ScheduledMediaCue,
   Sponsor,
@@ -140,6 +141,7 @@ import { HalfTimeMode, FullTimeMode } from "./_modes/halftime-fulltime";
 import { TimeoutOverlay } from "./_modes/timeout-overlay";
 import { DisplayExtrasLayer } from "./_modes/display-extras-overlay";
 import { PresentationScreen } from "./_modes/presentation";
+import { isPresentationSlot, normalizePresentationTransition, presentationTransitionMs } from "@/lib/presentation";
 import { ShootoutOverlay } from "./_modes/shootout-overlay";
 import { RafcShootout } from "./_modes/rafc/rafc-shootout";
 import { parseShootout, shootoutScreenBlock } from "@/lib/penalty-shootout";
@@ -236,6 +238,8 @@ export default function DisplayPage({ embedInControl = false }: { embedInControl
     GOAL: null,
     PRESENTATION: null,
   });
+  /** Items uit alle presentatielijsten; het item op het scherm kan uit elke lijst komen. */
+  const [presentationItems, setPresentationItems] = useState<PlaylistItemFull[]>([]);
   const [allPlayers, setAllPlayers] = useState<Record<string, Player>>({});
   const [activeMedia, setActiveMedia] = useState<MediaItem | null>(null);
   /** Media-id waarvoor het opzoeken klaar is. Tot dan is "geen media" nog geen antwoord. */
@@ -550,6 +554,7 @@ export default function DisplayPage({ embedInControl = false }: { embedInControl
           map[p.slot as PlaylistSlot] = p;
         }
         setPlaylists(map);
+        setPresentationItems(list.filter((p) => isPresentationSlot(p.slot)).flatMap((p) => p.items ?? []));
       })
       .catch(() => {});
   }, [state?.updatedAt, previewIframe]);
@@ -1853,8 +1858,8 @@ export default function DisplayPage({ embedInControl = false }: { embedInControl
    */
   if (state?.presentationActive) {
     const presentationPlayKey = state.presentationPlayKey;
-    const presentationItem =
-      playlists.PRESENTATION?.items.find((item) => item.id === state.presentationItemId) ?? null;
+    const presentationItem = presentationItems.find((item) => item.id === state.presentationItemId) ?? null;
+    const transition = normalizePresentationTransition(state.presentationTransition);
     const drivesPresentation = !embedInControl && !previewIframe;
     return (
       <ScaleContainer
@@ -1870,6 +1875,8 @@ export default function DisplayPage({ embedInControl = false }: { embedInControl
           item={presentationItem}
           playKey={presentationPlayKey}
           audio={state.presentationAudio && drivesPresentation}
+          transition={transition}
+          transitionMs={presentationTransitionMs(transition, state.presentationTransitionMs)}
           onFinished={
             state.presentationAuto && drivesPresentation
               ? () =>

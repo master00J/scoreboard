@@ -78,7 +78,15 @@ import {
 } from "../lib/penalty-shootout";
 import { nextStateUpdatedAt } from "../lib/state-updated-at";
 import { manualMediaHoldPatch } from "../lib/manual-media-hold";
-import { PRESENTATION_SLOT, presentationStep } from "../lib/presentation";
+import { randomUUID } from "crypto";
+import {
+  PRESENTATION_SLOT,
+  isPresentationSlot,
+  normalizePresentationListName,
+  presentationListSlot,
+  presentationStep,
+  presentationTransitionMs,
+} from "../lib/presentation";
 import type { SubPair } from "./match-lineup";
 import {
   applySubToFieldRoster,
@@ -110,6 +118,25 @@ type StateUpdate = Parameters<Db["displayState"]["update"]>[0]["data"];
 type MatchUpdate = Parameters<Db["match"]["update"]>[0]["data"];
 
 const TECHNICAL_TIMEOUT_SEC = 60;
+
+/** Presentatielijst met dit id, of de fout dat die er niet (meer) is. */
+async function presentationListOrError(db: Db, playlistId: string): Promise<{ id: string; slot: string }> {
+  const list = await db.playlist.findUnique({ where: { id: playlistId }, select: { id: true, slot: true } });
+  if (!list || !isPresentationSlot(list.slot)) cmdErr("presentationListNotFound");
+  return list;
+}
+
+/** De lijst die speelt: de gekozen lijst, of de eerste als die keuze er niet (meer) is. */
+async function livePresentationList(db: Db, s: DisplayState): Promise<{ id: string } | null> {
+  if (s.presentationPlaylistId) {
+    const chosen = await db.playlist.findUnique({
+      where: { id: s.presentationPlaylistId },
+      select: { id: true, slot: true },
+    });
+    if (chosen && isPresentationSlot(chosen.slot)) return { id: chosen.id };
+  }
+  return db.playlist.findUnique({ where: { slot: PRESENTATION_SLOT }, select: { id: true } });
+}
 
 async function getState(db: Db): Promise<DisplayState> {
   const s = await db.displayState.findUnique({ where: { id: 1 } });
@@ -1691,28 +1718,83 @@ export async function handleCommand(cmd: Command, db: Db = prisma): Promise<Comm
     }
     case "presentation:show": {
       const s = await getState(db);
+      let playlistId: string | undefined;
       if (cmd.itemId) {
         const item = await db.playlistItem.findFirst({
-          where: { id: cmd.itemId, playlist: { slot: PRESENTATION_SLOT } },
-          select: { id: true },
+          where: { id: cmd.itemId },
+          select: { playlistId: true, playlist: { select: { slot: true } } },
         });
-        if (!item) cmdErr("presentationItemNotFound");
+        if (!item || !isPresentationSlot(item.playlist.slot)) cmdErr("presentationItemNotFound");
+        // Een item uit een andere lijst tonen, laat die lijst verder spelen.
+        playlistId = item.playlistId;
       }
       await updateState(db, {
         presentationItemId: cmd.itemId,
+        ...(playlistId !== undefined ? { presentationPlaylistId: playlistId } : {}),
         presentationPlayKey: s.presentationPlayKey + 1,
       });
+      return { ok: true };
+    }
+    case "presentation:startList": {
+      const s = await getState(db);
+      const list = await presentationListOrError(db, cmd.playlistId);
+      const first = await db.playlistItem.findFirst({
+        where: { playlistId: list.id },
+        orderBy: { order: "asc" },
+        select: { id: true },
+      });
+      await updateState(db, {
+        presentationPlaylistId: list.id,
+        presentationItemId: first?.id ?? null,
+        presentationPlayKey: s.presentationPlayKey + 1,
+      });
+      return { ok: true };
+    }
+    case "presentation:createList": {
+      const name = normalizePresentationListName(cmd.name);
+      if (!name) cmdErr("presentationListName");
+      const list = await db.playlist.create({
+        data: { slot: presentationListSlot(randomUUID()), name },
+        select: { id: true, slot: true },
+      });
+      await updateState(db, {});
+      return { ok: true, result: { playlistId: list.id, slot: list.slot } };
+    }
+    case "presentation:renameList": {
+      const name = normalizePresentationListName(cmd.name);
+      if (!name) cmdErr("presentationListName");
+      const list = await presentationListOrError(db, cmd.playlistId);
+      await db.playlist.update({ where: { id: list.id }, data: { name } });
+      await updateState(db, {});
+      return { ok: true };
+    }
+    case "presentation:deleteList": {
+      const s = await getState(db);
+      const list = await presentationListOrError(db, cmd.playlistId);
+      if (list.slot === PRESENTATION_SLOT) cmdErr("presentationFirstListStays");
+      // Speelde deze lijst, dan wordt het scherm zwart en speelt de eerste lijst verder.
+      const playing = s.presentationPlaylistId === list.id;
+      await db.playlist.delete({ where: { id: list.id } });
+      await updateState(
+        db,
+        playing
+          ? { presentationPlaylistId: null, presentationItemId: null, presentationPlayKey: s.presentationPlayKey + 1 }
+          : {},
+      );
       return { ok: true };
     }
     case "presentation:step": {
       const s = await getState(db);
       // Een einde-signaal van een vertoning die al vervangen is, verandert niets.
       if (cmd.expectPlayKey !== undefined && cmd.expectPlayKey !== s.presentationPlayKey) return { ok: true };
-      const items = await db.playlistItem.findMany({
-        where: { playlist: { slot: PRESENTATION_SLOT } },
-        orderBy: { order: "asc" },
-        select: { id: true },
-      });
+      const live = await livePresentationList(db, s);
+      const items = live
+        ? await db.playlistItem.findMany({
+            where: { playlistId: live.id },
+            orderBy: { order: "asc" },
+            select: { id: true },
+          })
+        : [];
       const nextId = presentationStep(
         items.map((item) => item.id),
         s.presentationItemId,
@@ -1730,6 +1812,10 @@ export async function handleCommand(cmd: Command, db: Db = prisma): Promise<Comm
         ...(cmd.auto !== undefined ? { presentationAuto: cmd.auto } : {}),
         ...(cmd.loop !== undefined ? { presentationLoop: cmd.loop } : {}),
         ...(cmd.audio !== undefined ? { presentationAudio: cmd.audio } : {}),
+        ...(cmd.transition !== undefined ? { presentationTransition: cmd.transition } : {}),
+        ...(cmd.transitionMs !== undefined
+          ? { presentationTransitionMs: presentationTransitionMs("fade", cmd.transitionMs) }
+          : {}),
       });
       return { ok: true };
     }

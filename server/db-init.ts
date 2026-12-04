@@ -327,6 +327,9 @@ export async function ensureSqliteSchema(log: (line: string) => void = () => {})
   await addColumnIfMissing("DisplayState", "presentationAuto", "BOOLEAN NOT NULL DEFAULT 1");
   await addColumnIfMissing("DisplayState", "presentationLoop", "BOOLEAN NOT NULL DEFAULT 1");
   await addColumnIfMissing("DisplayState", "presentationAudio", "BOOLEAN NOT NULL DEFAULT 1");
+  await addColumnIfMissing("DisplayState", "presentationPlaylistId", "TEXT");
+  await addColumnIfMissing("DisplayState", "presentationTransition", "TEXT NOT NULL DEFAULT 'fade'");
+  await addColumnIfMissing("DisplayState", "presentationTransitionMs", "INTEGER NOT NULL DEFAULT 800");
   await addColumnIfMissing("Sponsor", "firstHalfScoreboardSec", "INTEGER");
   await addColumnIfMissing("Sponsor", "firstHalfSponsorSec", "INTEGER");
   await addColumnIfMissing("Sponsor", "halftimeScoreboardSec", "INTEGER");

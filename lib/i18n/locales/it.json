@@ -136,7 +136,10 @@
     "shootoutAlreadyStarted": "La serie è già iniziata. Annulla i tiri o cancella la serie per ricominciare.",
     "shootoutWrongSide": "Tocca all’altra squadra.",
     "shootoutDecided": "La serie è già decisa.",
-    "presentationItemNotFound": "Questo elemento non è più nella presentazione."
+    "presentationItemNotFound": "Questo elemento non è più nella presentazione.",
+    "presentationListNotFound": "Questo elenco della presentazione non esiste più.",
+    "presentationListName": "Dai un nome all’elenco.",
+    "presentationFirstListStays": "Il primo elenco della presentazione non può essere eliminato."
   },
   "shell": {
     "title": "Stadium Control",
@@ -2430,7 +2433,7 @@
     "autoHelp": "Una foto resta per la sua durata, un video viene riprodotto fino alla fine. Disattivato: ogni elemento resta finché non clicchi su Successivo.",
     "loop": "Ricomincia dopo l’ultimo elemento",
     "audio": "Audio dei video",
-    "listTitle": "Elenco della presentazione",
+    "listTitle": "In questo elenco",
     "listEmpty": "Ancora niente nella presentazione. Aggiungi file o scegli media dalla libreria.",
     "addFiles": "Aggiungi file",
     "adding": "Aggiunta in corso…",
@@ -2446,6 +2449,25 @@
     "libraryTitle": "Libreria media",
     "search": "Cerca",
     "add": "Aggiungi",
-    "libraryEmpty": "Nessun media trovato."
+    "libraryEmpty": "Nessun media trovato.",
+    "firstListName": "Presentazione",
+    "newListName": "Elenco {{n}}",
+    "newList": "Nuovo elenco",
+    "listsTitle": "Elenchi della presentazione",
+    "listName": "Nome dell’elenco",
+    "playList": "Riproduci questo elenco",
+    "restartList": "Ricomincia dall’inizio",
+    "deleteList": "Elimina elenco",
+    "deleteListConfirm": "Eliminare l’elenco “{{name}}”? I file restano nella libreria media.",
+    "playingList": "Elenco: {{name}}",
+    "switchList": "Cambia elenco",
+    "startListHelp": "Avvia subito questo elenco dal primo elemento",
+    "transition": "Transizione",
+    "transitionDuration": "Durata (s)",
+    "transition_none": "Nessuna (stacco)",
+    "transition_fade": "Dissolvenza",
+    "transition_black": "Attraverso il nero",
+    "transition_slide": "Scorrimento",
+    "transition_zoom": "Zoom avanti"
   }
 }

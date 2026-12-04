@@ -1,10 +1,64 @@
 /**
- * Presentatie: het stadionscherm speelt alleen media uit de afspeellijst `PRESENTATION`, zonder
- * scorebord. De volgorde staat in die afspeellijst; wat nu op het scherm staat in
- * `DisplayState.presentationItemId`.
+ * Presentatie: het stadionscherm speelt alleen media uit een presentatielijst, zonder scorebord.
+ * Elke lijst is een afspeellijst: de eerste heeft slot `PRESENTATION`, extra lijsten
+ * `PRESENTATION-<id>`. Welke lijst speelt staat in `DisplayState.presentationPlaylistId`
+ * (leeg = de eerste), wat nu op het scherm staat in `DisplayState.presentationItemId`.
  */
 
 export const PRESENTATION_SLOT = "PRESENTATION" as const;
+const EXTRA_LIST_PREFIX = `${PRESENTATION_SLOT}-`;
+
+/** Of een afspeellijst een presentatielijst is (de eerste of een extra lijst). */
+export function isPresentationSlot(slot: string | null | undefined): boolean {
+  if (slot === PRESENTATION_SLOT) return true;
+  return typeof slot === "string" && slot.startsWith(EXTRA_LIST_PREFIX) && slot.length > EXTRA_LIST_PREFIX.length;
+}
+
+/** Slot voor een nieuwe extra lijst; alleen letters en cijfers, zodat het in een URL past. */
+export function presentationListSlot(id: string): string {
+  return `${EXTRA_LIST_PREFIX}${id.replace(/[^A-Za-z0-9]/g, "")}`;
+}
+
+/** Presentatielijsten in een vaste volgorde: de eerste lijst, dan de rest op naam. */
+export function sortPresentationLists<T extends { slot: string; name: string }>(lists: readonly T[]): T[] {
+  return lists
+    .filter((list) => isPresentationSlot(list.slot))
+    .sort((a, b) => {
+      if (a.slot === PRESENTATION_SLOT) return -1;
+      if (b.slot === PRESENTATION_SLOT) return 1;
+      return (
+        a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }) || a.slot.localeCompare(b.slot)
+      );
+    });
+}
+
+/** Naam van een lijst: spaties samengevoegd, max. 60 tekens. Leeg geeft null. */
+export function normalizePresentationListName(raw: string): string | null {
+  const name = raw.replace(/\s+/g, " ").trim().slice(0, 60);
+  return name ? name : null;
+}
+
+/** Overgang tussen twee items op het scherm. */
+export const PRESENTATION_TRANSITIONS = ["none", "fade", "black", "slide", "zoom"] as const;
+export type PresentationTransition = (typeof PRESENTATION_TRANSITIONS)[number];
+export const DEFAULT_PRESENTATION_TRANSITION: PresentationTransition = "fade";
+export const DEFAULT_PRESENTATION_TRANSITION_MS = 800;
+export const MIN_PRESENTATION_TRANSITION_MS = 100;
+export const MAX_PRESENTATION_TRANSITION_MS = 5000;
+
+/** Een onbekende waarde (bv. uit een nieuwere versie) wordt de standaard. */
+export function normalizePresentationTransition(value: string | null | undefined): PresentationTransition {
+  return (PRESENTATION_TRANSITIONS as readonly string[]).includes(value ?? "")
+    ? (value as PresentationTransition)
+    : DEFAULT_PRESENTATION_TRANSITION;
+}
+
+/** Duur van de overgang in ms, tussen 100 en 5000; `none` duurt altijd 0. */
+export function presentationTransitionMs(transition: PresentationTransition, ms: number | null | undefined): number {
+  if (transition === "none") return 0;
+  const raw = typeof ms === "number" && Number.isFinite(ms) ? Math.round(ms) : DEFAULT_PRESENTATION_TRANSITION_MS;
+  return Math.min(MAX_PRESENTATION_TRANSITION_MS, Math.max(MIN_PRESENTATION_TRANSITION_MS, raw));
+}
 
 export type PresentationDirection = "next" | "prev";
 
