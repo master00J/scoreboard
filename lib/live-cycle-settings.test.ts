@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   displayModeToResume,
   automaticSponsorMediaAllowed,
+  displayModeAfterStatusChange,
   oneOffMediaHoldMs,
   periodStartHoldsFullScoreboard,
   programmedDisplayMode,
@@ -122,5 +123,20 @@ describe("terug naar de vorige schermmodus", () => {
     expect(displayModeToResume("GOAL", "SPONSOR_ROTATION")).toBe("SPONSOR_ROTATION");
     expect(displayModeToResume("PLAYER_INTRO", "MATCH")).toBe("MATCH");
     expect(displayModeToResume(undefined, "SPONSOR_ROTATION")).toBe("SPONSOR_ROTATION");
+  });
+});
+
+describe("displayModeAfterStatusChange", () => {
+  it("laat de keuze scorebord of scorebord + sponsors staan bij elke fase", () => {
+    for (const status of ["PREMATCH", "FIRST_HALF", "HALF_TIME", "SECOND_HALF", "FULL_TIME", "POST_MATCH"]) {
+      expect(displayModeAfterStatusChange("SPONSOR_ROTATION", status, false)).toBe("SPONSOR_ROTATION");
+      expect(displayModeAfterStatusChange("MATCH", status, true)).toBe("MATCH");
+    }
+  });
+
+  it("brengt vanuit een ander beeld het scorebord terug zoals voorheen", () => {
+    expect(displayModeAfterStatusChange("SPONSOR", "FIRST_HALF", true)).toBe("SPONSOR_ROTATION");
+    expect(displayModeAfterStatusChange("LINEUP", "SECOND_HALF", false)).toBe("MATCH");
+    expect(displayModeAfterStatusChange("IDLE", "HALF_TIME", true)).toBe("MATCH");
   });
 });
