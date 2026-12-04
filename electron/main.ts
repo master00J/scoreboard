@@ -23,6 +23,7 @@ import { normalizeFeatureRequestInput, type FeatureRequestResult } from "../lib/
 import * as licenseSvc from "./license-service";
 import { licenseServerUnavailable } from "../lib/license-check-outcome";
 import { nextGpuCrashStep } from "../lib/gpu-crash-recovery";
+import { relaunchOptions } from "../lib/app-relaunch";
 import { backupDatabaseBeforeUpgrade } from "../server/db-backup";
 import {
   BACKUP_ROOT_DIR,
@@ -162,6 +163,13 @@ function migrateStadiumVenueBundleFromDefaultUserData(defaultUserData: string, p
   } catch (e) {
     console.error("[electron] portable migrate venue-data:", e);
   }
+}
+
+/** Start de app opnieuw bij het afsluiten; een portable exe start zichzelf (zie `lib/app-relaunch.ts`). */
+function relaunchApp(): void {
+  const options = relaunchOptions(process.env, process.argv);
+  if (options) app.relaunch(options);
+  else app.relaunch();
 }
 
 function applyPortableUserDataPathEarly(): void {
@@ -537,7 +545,7 @@ process.on("uncaughtException", (error) => {
   }
   allowQuitWithoutConfirm = true;
   try {
-    app.relaunch();
+    relaunchApp();
   } catch (e) {
     bootLog(`[process] relaunch na uncaughtException mislukt ${String(e)}`);
   }
@@ -2220,7 +2228,7 @@ async function runVenueBackupRestore(parent: BrowserWindow | null): Promise<Venu
     flushBootLogSync();
     allowQuitWithoutConfirm = true;
     // In een testomgeving start de test de app zelf opnieuw.
-    if (app.isPackaged || process.env.ARENACUE_NO_RELAUNCH !== "1") app.relaunch();
+    if (app.isPackaged || process.env.ARENACUE_NO_RELAUNCH !== "1") relaunchApp();
     setTimeout(() => app.exit(0), 150);
     return { ok: true };
   } catch (err) {
@@ -2321,7 +2329,7 @@ async function askAboutIncompleteRestore(result: Extract<RestoreFinishResult, { 
     bootLog(`[restore] terug naar de veiligheidskopie ${result.followup.safetyDir}; app herstart`);
     flushBootLogSync();
     allowQuitWithoutConfirm = true;
-    if (app.isPackaged || process.env.ARENACUE_NO_RELAUNCH !== "1") app.relaunch();
+    if (app.isPackaged || process.env.ARENACUE_NO_RELAUNCH !== "1") relaunchApp();
     setTimeout(() => app.exit(0), 150);
   } catch (err) {
     backupBusy = false;
@@ -3280,7 +3288,7 @@ if (!gotLock) {
               `[app] GPU-crash tijdens sponsorvideo (herhaald) — herstart met software-decode${bootPlaybackContextSuffix()}`,
             );
             try {
-              app.relaunch();
+              relaunchApp();
               app.exit(0);
             } catch (e) {
               bootLog(`[app] GPU fallback relaunch failed ${String(e)}`);
