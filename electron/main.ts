@@ -23,7 +23,7 @@ import { normalizeFeatureRequestInput, type FeatureRequestResult } from "../lib/
 import * as licenseSvc from "./license-service";
 import { licenseServerUnavailable } from "../lib/license-check-outcome";
 import { nextGpuCrashStep } from "../lib/gpu-crash-recovery";
-import { relaunchOptions } from "../lib/app-relaunch";
+import { relaunchPlan } from "../lib/app-relaunch";
 import { backupDatabaseBeforeUpgrade } from "../server/db-backup";
 import {
   BACKUP_ROOT_DIR,
@@ -165,11 +165,19 @@ function migrateStadiumVenueBundleFromDefaultUserData(defaultUserData: string, p
   }
 }
 
-/** Start de app opnieuw bij het afsluiten; een portable exe start zichzelf (zie `lib/app-relaunch.ts`). */
+/**
+ * Start de app opnieuw na het afsluiten. Een portable exe start zichzelf, zodra de oude starter
+ * zijn tijdelijke map gewist heeft (zie `lib/app-relaunch.ts`).
+ */
 function relaunchApp(): void {
-  const options = relaunchOptions(process.env, process.argv);
-  if (options) app.relaunch(options);
-  else app.relaunch();
+  const plan = relaunchPlan(process.env, process.argv, process.ppid);
+  if (plan.kind === "electron") {
+    app.relaunch();
+    return;
+  }
+  const child = spawn(plan.command, plan.args, { detached: true, stdio: "ignore", windowsHide: true });
+  child.on("error", (err) => bootLog(`[process] portable herstart mislukt: ${String(err)}`));
+  child.unref();
 }
 
 function applyPortableUserDataPathEarly(): void {
