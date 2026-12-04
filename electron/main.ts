@@ -175,7 +175,8 @@ function relaunchApp(): void {
     app.relaunch();
     return;
   }
-  const child = spawn(plan.command, plan.args, { detached: true, stdio: "ignore", windowsHide: true });
+  // Niet `detached`: PowerShell 5.1 start dan niet. Het proces blijft ook zo lopen na het afsluiten.
+  const child = spawn(plan.command, plan.args, { stdio: "ignore", windowsHide: true });
   child.on("error", (err) => bootLog(`[process] portable herstart mislukt: ${String(err)}`));
   child.unref();
 }
