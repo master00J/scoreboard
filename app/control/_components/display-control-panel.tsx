@@ -291,8 +291,8 @@ export function DisplayControlPanel({ activeMatch }: { activeMatch: Match | null
   }
 
   /**
-   * Speelhelften: automatisch «Scorebord + sponsors» (naast-layout).
-   * Andere fases: alleen scorebord — operator kan sponsors manueel aanzetten.
+   * Faseknop: de keuze «Scorebord» of «Scorebord + sponsors» blijft staan
+   * (`displayModeAfterStatusChange` op de server).
    */
   const applyPhase = useCallback(
     async (status: MatchStatusT) => {

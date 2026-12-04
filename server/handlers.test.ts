@@ -216,7 +216,8 @@ describe("voetbal", () => {
       meta: { persistSponsorPreference: true },
     });
     await run({ type: "match:setStatus", status: "HALF_TIME" });
-    expect((await state()).mode).toBe("MATCH");
+    // De rust laat de sponsorronde doorlopen; de faseknop schakelt niet naar alleen scorebord.
+    expect((await state()).mode).toBe("SPONSOR_ROTATION");
     expect((await state()).preferSponsorRotation).toBe(true);
     await run({ type: "timer:preset", preset: "SECOND_HALF" });
     expect((await state()).mode).toBe("SPONSOR_ROTATION");
@@ -718,7 +719,7 @@ describe("volleybal", () => {
     expect(row.status).toBe("PREMATCH");
     expect(row.homeScore).toBe(4);
     expect(row.awayScore).toBe(2);
-    expect((await state()).mode).toBe("MATCH");
+    expect((await state()).mode).toBe("SPONSOR_ROTATION");
     await run({
       type: "display:setMode",
       mode: "PLAYER_INTRO",
@@ -811,6 +812,19 @@ describe("volleybal", () => {
     expect((await state()).mode).toBe("HALFTIME");
     await run({ type: "score:adjust", side: "home", delta: 1 });
     expect((await state()).mode).toBe("SPONSOR_ROTATION");
+  });
+
+  it("wisselt bij een faseknop niet zelf tussen scorebord en scorebord + sponsors", async () => {
+    await seedMatch("FOOTBALL", { status: "PREMATCH" });
+    await run({ type: "display:setMode", mode: "MATCH", meta: { persistSponsorPreference: true } });
+    await run({ type: "display:setMode", mode: "SPONSOR_ROTATION" });
+    await run({ type: "match:setStatus", status: "FIRST_HALF" });
+    expect((await state()).mode).toBe("SPONSOR_ROTATION");
+    await run({ type: "match:setStatus", status: "HALF_TIME" });
+    expect((await state()).mode).toBe("SPONSOR_ROTATION");
+    await run({ type: "display:setMode", mode: "MATCH" });
+    await run({ type: "match:setStatus", status: "SECOND_HALF" });
+    expect((await state()).mode).toBe("MATCH");
   });
 
   it("zet het post-match-anker bij Full time zodat time-cues na 0:00 lopen", async () => {
