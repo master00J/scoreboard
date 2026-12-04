@@ -6,10 +6,14 @@
  * gewist wordt: er komt dan niets op. Een portable app start daarom de portable exe zelf opnieuw
  * (`PORTABLE_EXECUTABLE_FILE`). Elke start pakt uit in dezelfde map, dus de nieuwe start wacht
  * tot de oude starter (de ouder van de app) die map gewist heeft en weg is.
+ *
+ * Het wachten doet een verborgen PowerShell, die Electron zelf start nadat de app gesloten is
+ * (`app.relaunch({ execPath, args })`). Een kindproces van de app zelf werkt niet: Node sluit
+ * gekoppelde kindprocessen mee af, en een losgekoppelde PowerShell start niet.
  */
 export type RelaunchPlan =
   | { kind: "electron" }
-  | { kind: "portable"; command: string; args: string[] };
+  | { kind: "portable"; execPath: string; args: string[] };
 
 /** Hoelang de nieuwe start hoogstens wacht op de oude starter. */
 export const PORTABLE_RELAUNCH_WAIT_SEC = 60;
@@ -21,9 +25,10 @@ export function relaunchPlan(
 ): RelaunchPlan {
   const portableExe = env.PORTABLE_EXECUTABLE_FILE?.trim();
   if (!portableExe || !Number.isInteger(launcherPid) || launcherPid <= 0) return { kind: "electron" };
+  const systemRoot = env.SystemRoot?.trim() || env.SYSTEMROOT?.trim() || "C:\\Windows";
   return {
     kind: "portable",
-    command: "powershell.exe",
+    execPath: `${systemRoot}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`,
     args: [
       "-NoProfile",
       "-NonInteractive",
