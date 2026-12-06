@@ -136,7 +136,10 @@
     "shootoutAlreadyStarted": "Das Elfmeterschießen läuft bereits. Mach die Schüsse rückgängig oder lösche es, um neu zu beginnen.",
     "shootoutWrongSide": "Das andere Team ist an der Reihe.",
     "shootoutDecided": "Das Elfmeterschießen ist bereits entschieden.",
-    "presentationItemNotFound": "Dieses Element ist nicht mehr in der Präsentation."
+    "presentationItemNotFound": "Dieses Element ist nicht mehr in der Präsentation.",
+    "presentationListNotFound": "Diese Präsentationsliste gibt es nicht mehr.",
+    "presentationListName": "Gib der Liste einen Namen.",
+    "presentationFirstListStays": "Die erste Präsentationsliste kann nicht gelöscht werden."
   },
   "shell": {
     "title": "Stadium Control",
@@ -2430,7 +2433,7 @@
     "autoHelp": "Ein Foto bleibt für seine Dauer stehen, ein Video läuft bis zum Ende. Aus: Jedes Element bleibt stehen, bis du auf Weiter klickst.",
     "loop": "Nach dem letzten Element neu beginnen",
     "audio": "Ton der Videos",
-    "listTitle": "Präsentationsliste",
+    "listTitle": "In dieser Liste",
     "listEmpty": "Noch nichts in der Präsentation. Füge Dateien hinzu oder wähle Medien aus der Bibliothek.",
     "addFiles": "Dateien hinzufügen",
     "adding": "Wird hinzugefügt…",
@@ -2446,6 +2449,25 @@
     "libraryTitle": "Medienbibliothek",
     "search": "Suchen",
     "add": "Hinzufügen",
-    "libraryEmpty": "Keine Medien gefunden."
+    "libraryEmpty": "Keine Medien gefunden.",
+    "firstListName": "Präsentation",
+    "newListName": "Liste {{n}}",
+    "newList": "Neue Liste",
+    "listsTitle": "Präsentationslisten",
+    "listName": "Name der Liste",
+    "playList": "Diese Liste abspielen",
+    "restartList": "Von vorne beginnen",
+    "deleteList": "Liste löschen",
+    "deleteListConfirm": "Liste „{{name}}“ löschen? Die Dateien bleiben in der Medienbibliothek.",
+    "playingList": "Liste: {{name}}",
+    "switchList": "Liste wechseln",
+    "startListHelp": "Diese Liste sofort ab dem ersten Element starten",
+    "transition": "Übergang",
+    "transitionDuration": "Dauer (s)",
+    "transition_none": "Keiner (Schnitt)",
+    "transition_fade": "Überblenden",
+    "transition_black": "Über Schwarz",
+    "transition_slide": "Schieben",
+    "transition_zoom": "Einzoomen"
   }
 }

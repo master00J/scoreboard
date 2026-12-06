@@ -976,4 +976,75 @@ describe("presentatie", () => {
     await seedPresentation(1);
     await expect(run({ type: "presentation:show", itemId: "bestaat-niet" })).rejects.toThrow(/presentationItemNotFound/);
   });
+
+  async function seedExtraList(name: string, count: number) {
+    const created = (await run({ type: "presentation:createList", name })) as { result: { playlistId: string; slot: string } };
+    const ids: string[] = [];
+    for (let i = 0; i < count; i += 1) {
+      const media = await prisma.mediaItem.create({
+        data: { type: "IMAGE", path: `${name}-${i}.png`, title: `${name} ${i}`, durationSec: 5 },
+      });
+      const item = await prisma.playlistItem.create({
+        data: { playlistId: created.result.playlistId, mediaId: media.id, order: i },
+      });
+      ids.push(item.id);
+    }
+    return { ...created.result, ids };
+  }
+
+  it("wisselt van lijst: Start begint bij het eerste item en Volgende blijft in die lijst", async () => {
+    await prisma.playlist.deleteMany({ where: { slot: { startsWith: "PRESENTATION-" } } });
+    const first = await seedPresentation(2);
+    const rust = await seedExtraList("  Rust  ", 2);
+    expect(rust.slot).toMatch(/^PRESENTATION-[A-Za-z0-9]+$/);
+    expect((await prisma.playlist.findUniqueOrThrow({ where: { id: rust.playlistId } })).name).toBe("Rust");
+    await run({ type: "presentation:setOptions", loop: true });
+    await run({ type: "presentation:show", itemId: first[0] });
+    await run({ type: "presentation:startList", playlistId: rust.playlistId });
+    expect(await state()).toMatchObject({ presentationPlaylistId: rust.playlistId, presentationItemId: rust.ids[0] });
+    await run({ type: "presentation:step", direction: "next" });
+    expect((await state()).presentationItemId).toBe(rust.ids[1]);
+    await run({ type: "presentation:step", direction: "next" });
+    expect((await state()).presentationItemId).toBe(rust.ids[0]);
+    // Toon op een item uit de eerste lijst laat de eerste lijst weer spelen.
+    await run({ type: "presentation:show", itemId: first[1] });
+    const firstList = await prisma.playlist.findUniqueOrThrow({ where: { slot: "PRESENTATION" } });
+    expect(await state()).toMatchObject({ presentationPlaylistId: firstList.id, presentationItemId: first[1] });
+    await run({ type: "presentation:step", direction: "next" });
+    expect((await state()).presentationItemId).toBe(first[0]);
+  });
+
+  it("hernoemt en verwijdert een extra lijst; speelde die, dan wordt het scherm zwart", async () => {
+    await seedPresentation(1);
+    const extra = await seedExtraList("Na de match", 1);
+    await run({ type: "presentation:renameList", playlistId: extra.playlistId, name: "Na afloop" });
+    expect((await prisma.playlist.findUniqueOrThrow({ where: { id: extra.playlistId } })).name).toBe("Na afloop");
+    await expect(run({ type: "presentation:renameList", playlistId: extra.playlistId, name: "  " })).rejects.toThrow(/presentationListName/);
+    await run({ type: "presentation:startList", playlistId: extra.playlistId });
+    await run({ type: "presentation:deleteList", playlistId: extra.playlistId });
+    expect(await state()).toMatchObject({ presentationPlaylistId: null, presentationItemId: null });
+    expect(await prisma.playlist.findUnique({ where: { id: extra.playlistId } })).toBeNull();
+    expect(await prisma.playlistItem.count({ where: { id: extra.ids[0] } })).toBe(0);
+    expect(await prisma.mediaItem.count({ where: { title: "Na de match 0" } })).toBe(1);
+  });
+
+  it("houdt de eerste lijst en weigert andere afspeellijsten", async () => {
+    await seedPresentation(1);
+    const firstList = await prisma.playlist.findUniqueOrThrow({ where: { slot: "PRESENTATION" } });
+    await expect(run({ type: "presentation:deleteList", playlistId: firstList.id })).rejects.toThrow(/presentationFirstListStays/);
+    const goal = await prisma.playlist.upsert({
+      where: { slot: "GOAL" },
+      create: { slot: "GOAL", name: "Goal celebrations" },
+      update: {},
+    });
+    await expect(run({ type: "presentation:startList", playlistId: goal.id })).rejects.toThrow(/presentationListNotFound/);
+    await expect(run({ type: "presentation:deleteList", playlistId: goal.id })).rejects.toThrow(/presentationListNotFound/);
+  });
+
+  it("bewaart de overgang en houdt de duur binnen de grenzen", async () => {
+    await run({ type: "presentation:setOptions", transition: "slide", transitionMs: 99_000 });
+    expect(await state()).toMatchObject({ presentationTransition: "slide", presentationTransitionMs: 5000 });
+    await run({ type: "presentation:setOptions", transition: "none", transitionMs: 0 });
+    expect(await state()).toMatchObject({ presentationTransition: "none", presentationTransitionMs: 100 });
+  });
 });

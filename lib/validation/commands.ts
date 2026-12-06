@@ -189,8 +189,14 @@ export const CommandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("display:requestSnapshot") }),
   /** Presentatie aan of uit: aan toont het stadionscherm alleen de presentatie, geen scorebord. */
   z.object({ type: z.literal("presentation:setActive"), active: z.boolean() }),
-  /** Dit item uit de presentatielijst op het scherm; null = zwart. */
+  /** Dit item uit een presentatielijst op het scherm (die lijst speelt dan); null = zwart. */
   z.object({ type: z.literal("presentation:show"), itemId: z.string().nullable() }),
+  /** Deze presentatielijst vanaf het eerste item op het scherm. */
+  z.object({ type: z.literal("presentation:startList"), playlistId: z.string().min(1) }),
+  z.object({ type: z.literal("presentation:createList"), name: z.string().max(200) }),
+  z.object({ type: z.literal("presentation:renameList"), playlistId: z.string().min(1), name: z.string().max(200) }),
+  /** Extra lijst weg (de items erin ook, de media blijven in de bibliotheek). De eerste lijst blijft. */
+  z.object({ type: z.literal("presentation:deleteList"), playlistId: z.string().min(1) }),
   z.object({
     type: z.literal("presentation:step"),
     direction: z.enum(["next", "prev"]),
@@ -202,6 +208,8 @@ export const CommandSchema = z.discriminatedUnion("type", [
     auto: z.boolean().optional(),
     loop: z.boolean().optional(),
     audio: z.boolean().optional(),
+    transition: z.enum(["none", "fade", "black", "slide", "zoom"]).optional(),
+    transitionMs: z.number().int().min(0).max(60_000).optional(),
   }),
   z.object({
     type: z.literal("display:setSafeMode"),
