@@ -133,6 +133,8 @@ export type Match = {
    * 0 = automatisch: ongeveer de som van geplande «voor wedstrijd»-seconden per sponsor (min. 60).
    */
   prematchSpreadWindowSec?: number;
+  /** Omroepertijd: zoveel seconden vóór de geplande aftrap stopt het sponsorrooster. 0 = tot de aftrap. */
+  prematchAnnouncerSec?: number;
   status: string;
   homeScore: number;
   awayScore: number;
