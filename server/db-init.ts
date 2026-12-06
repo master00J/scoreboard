@@ -268,6 +268,7 @@ export async function ensureSqliteSchema(log: (line: string) => void = () => {})
   await addColumnIfMissing("Match", "matchSponsorMediaId", "TEXT");
   await addColumnIfMissing("Match", "closedAt", "DATETIME");
   await addColumnIfMissing("Match", "prematchSpreadWindowSec", "INTEGER NOT NULL DEFAULT 0");
+  await addColumnIfMissing("Match", "prematchAnnouncerSec", "INTEGER NOT NULL DEFAULT 0");
   await addColumnIfMissing("Match", "sport", `TEXT NOT NULL DEFAULT 'FOOTBALL'`);
   await addColumnIfMissing("Match", "currentPeriod", "INTEGER NOT NULL DEFAULT 1");
   await addColumnIfMissing("Match", "periodDurationSec", "INTEGER NOT NULL DEFAULT 2700");

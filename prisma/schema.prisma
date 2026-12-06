@@ -111,6 +111,8 @@ model Match {
   timeoutDurationSec Int      @default(30)
   /// Lengte (s) van het herhalende prematch-sponsorrooster op het scherm. 0 = automatisch (≈ som van sponsor-«voor»-budgetten, min. 60s).
   prematchSpreadWindowSec Int @default(0)
+  /// Omroepertijd (s): zoveel vóór de geplande aftrap stopt het prematch-sponsorrooster. 0 = tot de aftrap.
+  prematchAnnouncerSec Int @default(0)
   status          String       @default("SETUP")
   homeScore       Int          @default(0)
   awayScore       Int          @default(0)

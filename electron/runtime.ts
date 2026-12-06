@@ -77,6 +77,7 @@ import {
   type SponsorGuaranteeSettings,
 } from "../lib/sponsor-guarantee-settings";
 import { sectionForStatus } from "../lib/sponsor-display-helpers";
+import { normalizePrematchAnnouncerSec } from "../lib/prematch-match-sponsor";
 import {
   mergeBookingsIntoSummary,
   snapshotPhaseBookings,
@@ -3276,6 +3277,10 @@ export async function apiRequest(req: DesktopApiRequest): Promise<DesktopApiResp
             const n = Math.floor(v);
             data.prematchSpreadWindowSec = n <= 0 ? 0 : Math.min(86400, Math.max(60, n));
           }
+        }
+
+        if ("prematchAnnouncerSec" in body) {
+          data.prematchAnnouncerSec = normalizePrematchAnnouncerSec(body.prematchAnnouncerSec);
         }
 
         if ("matchSponsorMediaId" in body) {

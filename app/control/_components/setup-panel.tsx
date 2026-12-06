@@ -21,7 +21,7 @@ import {
 import { requestChangeLicense } from "@/lib/license-ui";
 import { useLicenseFeatures } from "@/lib/use-license-features";
 import { mediaUrl } from "@/lib/media-url";
-import { PREMATCH_MATCH_SPONSOR_LEAD_MS } from "@/lib/prematch-match-sponsor";
+import { PREMATCH_ANNOUNCER_MAX_SEC, PREMATCH_MATCH_SPONSOR_LEAD_MS } from "@/lib/prematch-match-sponsor";
 import { normalizeUiLocale, UI_LOCALES, type UiLocale } from "@/lib/i18n";
 import { sportStartEventVars, tMatchStatus, tSportLabel } from "@/lib/i18n/t-phase";
 import { tPeriodLabel } from "@/lib/i18n/t-sport";
@@ -2890,6 +2890,15 @@ function parsePrematchWindowMinToSec(raw: string): number | "invalid" {
   return Math.max(60, minutes * 60);
 }
 
+/** Omroepertijd in minuten (leeg of 0 = tot de aftrap) naar seconden, hoogstens 120 minuten. */
+function parseAnnouncerMinToSec(raw: string): number | "invalid" {
+  const t = raw.trim();
+  if (t === "") return 0;
+  const n = Number(t);
+  if (!Number.isFinite(n) || n < 0 || n > PREMATCH_ANNOUNCER_MAX_SEC / 60) return "invalid";
+  return Math.floor(n) * 60;
+}
+
 function MatchScheduleDialog({
   match,
   onClose,
@@ -2907,13 +2916,15 @@ function MatchScheduleDialog({
   const [prematchWindowMin, setPrematchWindowMin] = useState(() =>
     formatPrematchSpreadWindowMinutes(match.prematchSpreadWindowSec),
   );
+  const [announcerMin, setAnnouncerMin] = useState(() => formatPrematchSpreadWindowMinutes(match.prematchAnnouncerSec));
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     setKickoffLocal(isoToDatetimeLocalValue(match.kickoffAt));
     setSponsorId(match.matchSponsorMediaId ?? "");
     setPrematchWindowMin(formatPrematchSpreadWindowMinutes(match.prematchSpreadWindowSec));
-  }, [match.id, match.kickoffAt, match.matchSponsorMediaId, match.prematchSpreadWindowSec]);
+    setAnnouncerMin(formatPrematchSpreadWindowMinutes(match.prematchAnnouncerSec));
+  }, [match.id, match.kickoffAt, match.matchSponsorMediaId, match.prematchSpreadWindowSec, match.prematchAnnouncerSec]);
 
   async function save() {
     setSaving(true);
@@ -2927,6 +2938,15 @@ function MatchScheduleDialog({
         });
         return;
       }
+      const announcerSec = parseAnnouncerMinToSec(announcerMin);
+      if (announcerSec === "invalid") {
+        toast({
+          title: t("setup.scheduleInvalidAnnouncer"),
+          description: t("setup.scheduleInvalidAnnouncerDesc", { max: PREMATCH_ANNOUNCER_MAX_SEC / 60 }),
+          variant: "error",
+        });
+        return;
+      }
       const res = await fetch(`/api/matches/${match.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -2934,6 +2954,7 @@ function MatchScheduleDialog({
           kickoffAt: kickoffLocal.trim() ? localDatetimeToIso(kickoffLocal) : null,
           matchSponsorMediaId: sponsorId.trim() ? sponsorId : null,
           prematchSpreadWindowSec: prematchSec,
+          prematchAnnouncerSec: announcerSec,
         }),
       });
       if (!res.ok) {
@@ -2986,6 +3007,25 @@ function MatchScheduleDialog({
             />
             <p className="text-xs text-muted-foreground mt-1">
               {t("setup.prematchWindowHelp", startEvent)}
+            </p>
+          </div>
+          <div>
+            <Label>{t("setup.prematchAnnouncerLabel", startEvent)}</Label>
+            <Input
+              type="number"
+              min={0}
+              max={PREMATCH_ANNOUNCER_MAX_SEC / 60}
+              step={1}
+              placeholder={t("setup.prematchAnnouncerPlaceholder", startEvent)}
+              value={announcerMin}
+              onChange={(e) => setAnnouncerMin(e.target.value)}
+              className="mt-1 max-w-xs"
+            />
+            <p className="text-xs text-muted-foreground mt-1">
+              {t("setup.prematchAnnouncerHelp", {
+                ...startEvent,
+                minutes: PREMATCH_MATCH_SPONSOR_LEAD_MS / 60_000,
+              })}
             </p>
           </div>
           <div>
