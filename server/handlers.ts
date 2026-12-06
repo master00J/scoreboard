@@ -4,7 +4,12 @@ import type { DisplayState, Match } from "@prisma/client";
 import { prisma } from "../lib/prisma";
 import type { Db } from "./db";
 import type { Command } from "../lib/validation/commands";
-import { isLivePlayingMatchStatus, preferredLiveDisplayMode, programmedDisplayMode } from "../lib/live-cycle-settings";
+import {
+  displayModeAfterStatusChange,
+  isLivePlayingMatchStatus,
+  preferredLiveDisplayMode,
+  programmedDisplayMode,
+} from "../lib/live-cycle-settings";
 import {
   captureOnBlackoutEnter,
   captureOnBlackoutExit,
@@ -1137,9 +1142,7 @@ export async function handleCommand(cmd: Command, db: Db = prisma): Promise<Comm
           cmd.status === "POST_MATCH" ||
           cmd.status === "PREMATCH" ||
           cmd.status === "SETUP";
-        const nextMode = isLivePlayingMatchStatus(cmd.status)
-          ? liveModeAfterPeriodChange(s.preferSponsorRotation)
-          : "MATCH";
+        const nextMode = displayModeAfterStatusChange(s.mode, cmd.status, s.preferSponsorRotation);
         const interval = cmd.status === "HALF_TIME" ? basketballIntervalBreak(match) : null;
         const clearInterval =
           cmd.status === "FULL_TIME" ||

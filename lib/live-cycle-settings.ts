@@ -86,6 +86,21 @@ export function preferredLiveDisplayMode(
   return preferSponsorRotation === false || preferSponsorRotation === 0 ? "MATCH" : "SPONSOR_ROTATION";
 }
 
+/**
+ * Schermmodus na een faseknop (voor, 1e helft, rust, ...). Staat het scherm op «Scorebord» of
+ * «Scorebord + sponsors», dan blijft die keuze staan: een fasewissel schakelt niet zelf tussen die
+ * twee, anders stopt bv. de sponsorronde bij de rust. Toont het scherm iets anders (een clip,
+ * opstelling, presentatie, ...), dan komt het scorebord terug zoals voorheen.
+ */
+export function displayModeAfterStatusChange(
+  currentMode: string,
+  status: string,
+  preferSponsorRotation: boolean | number | null | undefined,
+): "MATCH" | "SPONSOR_ROTATION" {
+  if (currentMode === "MATCH" || currentMode === "SPONSOR_ROTATION") return currentMode;
+  return isLivePlayingMatchStatus(status) ? preferredLiveDisplayMode(preferSponsorRotation) : "MATCH";
+}
+
 /** Wat het display toont als een eenmalige clip stopt of blackout afloopt. */
 export function programmedDisplayMode(opts: {
   matchStatus?: string | null;
