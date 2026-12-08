@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ArenaCue scorebordsoftware</title>
+<meta name="claude:search" content="Landingspagina voor ArenaCue, scorebordsoftware voor sportclubs. Bezoekers bedienen een nagebouwd LED-stadionscherm, volgen sponsortijd per minuut, slepen een scorebordindeling en bekijken een wedstrijddag van aftellen tot verslag. Grasgroen met wit, LED-zwart en een geelkaart-accent, in de stijl van stadionsignalisatie.">
+<meta name="description" content="Scorebordsoftware voor voetbal, futsal, basketbal, volleybal en hockey. Score, klok, sponsorclips en livestream-overlay vanaf één pc, zonder internet. Bediening met laptop of gsm.">
+<meta property="og:title" content="ArenaCue: het scorebord dat je club live zet">
+<meta property="og:description" content="Score, klok, sponsors en livestream vanaf één pc. Werkt zonder internet, bediening met laptop of gsm.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#07472a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"ArenaCue","applicationCategory":"SportsApplication","operatingSystem":"Windows 10, Windows 11, macOS 12+","description":"Scorebord- en sponsorsoftware voor sportclubs: score, wedstrijdklok, sponsorclips en livestream-overlay vanaf één pc.","url":"https://arenacue.be/"}
+</script>
+<style>
+/* VOICE occasion: a club's matchday, confident and practical, written for the volunteer who runs the screen
+   IDEA the stadium LED board itself; the page runs like a matchday, from the first board to the final whistle
+   PICTURE a working LED scoreboard in the hero that visitors operate from the panel beside it
+   COLOUR pitch green fields, white ground, LED black, yellow-card accent, referee red for live moments
+   TYPE Barlow Condensed (stadium signage) + Barlow
+   LAYOUT laptop: title row, then board 2/3 + operator panel 1/3 over a striped touchline; phone: title, board, panel */
+:root{--bg:#ffffff;--ink:#0b1a12;--mute:#46584e;--panel:#eef5f0;--line:#d2e0d7;--chip:#dfece4;--okc:#0b6b3d;
+--pitch:#0c6a3e;--pitch2:#0f7646;--deep:#07472a;--card:#ffd23f;--red:#e5322d;--led:#050c08;--onp2:#cfe6d8;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#06110b;--ink:#e8f2ec;--mute:#a1b6aa;--panel:#0d2017;--line:#1d3729;--chip:#163024;--okc:#5fd49a;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#06110b;--ink:#e8f2ec;--mute:#a1b6aa;--panel:#0d2017;--line:#1d3729;--chip:#163024;--okc:#5fd49a;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth;scroll-padding-top:80px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Barlow,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+img,svg{max-width:100%}
+a{color:inherit}
+p{margin:0}
+h1,h2,h3{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;line-height:1.02;margin:0}
+h2{font-size:clamp(34px,4.2vw,50px)}
+h3{font-size:22px;line-height:1.15}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding-block:clamp(56px,7vw,104px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.tint{background:var(--panel)}
+.kick{font-size:clamp(17px,1.4vw,19px);color:var(--mute);margin-top:16px;max-width:36em}
+.ico{width:24px;height:24px;flex:none}
+
+/* nav and buttons */
+.nav{position:sticky;top:0;z-index:30;background:var(--deep);color:#fff;padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.nav .wrap{display:flex;align-items:center;gap:28px;height:64px}
+.logo{display:flex;align-items:center;gap:10px;font:700 24px/1 "Barlow Condensed",sans-serif;text-decoration:none;color:#fff;flex:none}
+.nav ul{display:flex;gap:24px;list-style:none;margin:0 0 0 auto;padding:0}
+.nav ul a{text-decoration:none;color:var(--onp2);font-weight:500;font-size:16px;white-space:nowrap}
+.nav ul a:hover{color:#fff}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 24px;border-radius:999px;font:600 17px Barlow,sans-serif;text-decoration:none;border:2px solid transparent;cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s,transform .1s}
+.btn:active{transform:translateY(1px)}
+.btn-y{background:var(--card);color:#14210f}
+.btn-y:hover{background:#ffe27a}
+.btn-o{border-color:rgba(255,255,255,.55);color:#fff;background:transparent}
+.btn-o:hover{border-color:#fff;background:rgba(255,255,255,.08)}
+.btn-d{background:var(--ink);color:var(--bg)}
+.btn-d:hover{opacity:.9}
+.btn-l{border-color:var(--line);color:var(--ink);background:var(--bg)}
+.btn-l:hover{border-color:var(--ink)}
+.btn-l:disabled{opacity:.45;cursor:not-allowed}
+.nav .btn{min-height:40px;padding:0 18px;font-size:15px}
+:is(.btn,.b,.seg button,.route button,.bx,summary,input):focus-visible{outline:3px solid var(--card);outline-offset:2px}
+
+/* hero */
+.hero{background:var(--pitch);color:#fff;padding-bottom:clamp(28px,3vw,40px);padding-top:clamp(36px,5vw,64px)}
+.hero-top{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:24px 56px;align-items:end}
+.hero h1{font-size:clamp(42px,5.2vw,66px);font-weight:800;line-height:.98}
+.lede{font-size:clamp(17px,1.5vw,19px);color:var(--onp2);max-width:38em;margin-top:18px}
+.cta-row{display:flex;flex-wrap:wrap;gap:12px}
+.ticks{list-style:none;padding:0;margin:20px 0 0;display:grid;gap:8px;color:var(--onp2);font-size:16px}
+.ticks li{display:flex;gap:10px;align-items:flex-start}
+.ticks .ico{width:20px;height:20px;color:var(--card);margin-top:2px}
+.stage{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);gap:24px;margin-top:clamp(28px,3.5vw,44px);align-items:stretch}
+.boardcol{display:flex;flex-direction:column;gap:10px}
+.turf{height:clamp(36px,5vw,64px);background:repeating-linear-gradient(90deg,var(--pitch) 0 8%,var(--pitch2) 8% 16%);border-top:3px solid rgba(255,255,255,.9)}
+.sample{font-size:14px;color:var(--onp2)}
+
+/* LED screen, sized like the real 1920x1080 canvas */
+.screen{position:relative;aspect-ratio:16/9;background:var(--led);border-radius:6px;overflow:hidden;container-type:inline-size;color:#fff;font-family:"Barlow Condensed","Arial Narrow",sans-serif;line-height:1.1;border:clamp(6px,.8vw,10px) solid #0d1511;box-shadow:0 0 0 1px #34483c}
+.screen::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:6;background:radial-gradient(circle,transparent 48%,rgba(0,0,0,.3) 72%) 0 0/.42cqw .42cqw}
+.sc{position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,1fr) 31cqw minmax(0,1fr);grid-template-rows:minmax(0,1fr) 11.5cqw;padding:3.4cqw 2.4cqw 0}
+.tm{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.8cqw;padding-bottom:2cqw}
+.nm{display:flex;align-items:center;gap:1.2cqw;max-width:100%;font-weight:700;font-size:4.6cqw;line-height:1;text-transform:uppercase;letter-spacing:.03em;white-space:nowrap}
+.nm span{overflow:hidden;text-overflow:ellipsis}
+.crest{display:inline-block;width:3.9cqw;height:4.6cqw;flex:none;background:linear-gradient(90deg,var(--c1) 50%,var(--c2) 50%);clip-path:polygon(0 0,100% 0,100% 60%,50% 100%,0 60%)}
+.sco{font-weight:800;font-size:25cqw;line-height:.86;font-variant-numeric:tabular-nums;margin-top:.8cqw}
+.ext{font-weight:600;font-size:2.7cqw;line-height:1;color:#a5bfb0;min-height:2.7cqw;text-transform:uppercase;letter-spacing:.04em}
+.md{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.6cqw;padding-bottom:2cqw}
+.clk{font-weight:700;font-size:11.5cqw;line-height:.9;color:var(--card);font-variant-numeric:tabular-nums}
+.per{font-weight:600;font-size:2.8cqw;line-height:1;padding:.7cqw 1.8cqw;border-radius:.6cqw;background:#13241b;color:#d8ece0;text-transform:uppercase;letter-spacing:.05em}
+.shot{display:none;font-weight:800;font-size:6cqw;line-height:1;color:#ff4d42;border:.3cqw solid #48201c;border-radius:.8cqw;padding:.3cqw 1.6cqw;font-variant-numeric:tabular-nums}
+.screen[data-sport=basketbal] .shot{display:block}
+.shot.buzz{background:#ff4d42;color:var(--led)}
+.spn{grid-column:1/-1;position:relative;border-top:.25cqw solid #1b3326;margin:0 -2.4cqw}
+.wm{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:1.6cqw;font-weight:700;font-size:4.6cqw;opacity:0;transition:opacity .6s}
+.wm.on{opacity:1}
+.mk{width:1.1em;height:1.1em;flex:none}
+.fl{animation:fl .7s}
+@keyframes fl{0%{color:var(--card);transform:scale(1.12)}100%{transform:none}}
+.ov{position:absolute;inset:0;z-index:3;display:grid;opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s}
+.ov.on{opacity:1;visibility:visible}
+.o-goal{display:grid;place-content:center;justify-items:center;gap:1.4cqw;background:var(--c1);background:linear-gradient(115deg,var(--c1) 0 60%,color-mix(in srgb,var(--c1) 72%,#000) 60%);text-transform:uppercase;text-align:center}
+.o-goal b{font-size:23cqw;line-height:.8;font-weight:800;letter-spacing:.02em}
+.ov.on .o-goal b{animation:pop .5s cubic-bezier(.2,1.4,.4,1)}
+@keyframes pop{from{transform:scale(.6);opacity:0}}
+.o-goal span{font-size:5cqw;font-weight:700}
+.o-goal em{font-style:normal;font-size:7cqw;font-weight:800;background:var(--led);padding:.6cqw 2.6cqw;border-radius:.8cqw;color:var(--card)}
+.o-card{display:flex;align-items:center;justify-content:center;gap:5cqw;background:var(--led);text-transform:uppercase}
+.o-card b{display:block;font-size:9cqw;line-height:.95}
+.o-card span{font-size:4.4cqw;color:#a5bfb0;font-weight:700}
+.yc{width:13cqw;height:19cqw;background:var(--card);border-radius:1.2cqw;transform:rotate(-8deg);flex:none}
+.tob{display:grid;place-items:center;width:17cqw;height:17cqw;border-radius:50%;border:1.2cqw solid var(--card);font-size:6cqw;font-weight:800;color:var(--card);font-style:normal;flex:none}
+.ann{position:absolute;left:0;right:0;top:0;z-index:4;background:var(--card);color:#14210f;font-weight:700;font-size:3.6cqw;line-height:1.1;padding:1.4cqw 3cqw;transform:translateY(-105%);transition:transform .35s;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+.ann.on{transform:none}
+.clipmode .ann{left:25cqw}
+.lb{position:absolute;inset:0;display:none;grid-template-columns:25cqw minmax(0,1fr);grid-template-rows:minmax(0,1fr) 8cqw}
+.clipmode .lb{display:grid}
+.clipmode .sc{visibility:hidden}
+.lbl{grid-row:1/3;background:#0a1a12;display:flex;flex-direction:column;gap:1.4cqw;padding:2.6cqw 2cqw;border-right:.25cqw solid #1b3326}
+.lrow{display:flex;align-items:center;gap:1.4cqw;font-size:4.4cqw;font-weight:700}
+.lrow b{flex:1}
+.lrow span{font-size:7cqw;font-weight:800;font-variant-numeric:tabular-nums}
+.lclk{font-size:6.4cqw;font-weight:700;color:var(--card);font-variant-numeric:tabular-nums;border-top:.25cqw solid #1b3326;padding-top:1.4cqw}
+.llogos{margin-top:auto;display:grid;gap:1.1cqw}
+.llogos div{display:flex;align-items:center;gap:1cqw;font-size:2.1cqw;font-weight:700;color:#cfe6d8;white-space:nowrap;overflow:hidden}
+.clip{position:relative;overflow:hidden}
+.clipin{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:1.4cqw;text-align:center;padding:4cqw}
+.clipmode .clipin{animation:zoom 8s linear}
+@keyframes zoom{to{transform:scale(1.08)}}
+.clipin .mk{width:11cqw;height:11cqw}
+.clipin b{font-size:7.4cqw;line-height:.95;font-weight:800}
+.clipin span{font:500 3.2cqw/1.2 Barlow,sans-serif;color:#fff}
+.prog{position:absolute;left:0;bottom:0;height:.6cqw;width:100%;background:var(--card);transform-origin:left;transform:scaleX(0)}
+.clipmode .prog{animation:prog 8s linear forwards}
+@keyframes prog{to{transform:scaleX(1)}}
+.lbot{display:flex;align-items:center;justify-content:space-between;padding:0 2.4cqw;background:#0a1a12;border-top:.25cqw solid #1b3326;font-size:3cqw;font-weight:600;text-transform:uppercase;color:#cfe6d8}
+
+/* operator panel */
+.panel{background:var(--deep);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:14px;color:#fff}
+.panel-h{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.panel-h h2{font:600 20px/1.2 Barlow,sans-serif}
+.livedot{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:600;color:#ffc2be}
+.livedot::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--red)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{min-height:38px;padding:0 11px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:transparent;color:var(--onp2);font:500 15px Barlow,sans-serif;cursor:pointer}
+.seg button:hover{color:#fff;border-color:rgba(255,255,255,.5)}
+.seg button[aria-pressed=true]{background:#fff;color:var(--deep);border-color:#fff;font-weight:600}
+.b{display:flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:0 14px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.07);color:#fff;font:600 16px Barlow,sans-serif;cursor:pointer;transition:background .15s,transform .1s}
+.b:hover{background:rgba(255,255,255,.15)}
+.b:active{transform:translateY(1px)}
+.b.big{min-height:62px;font-size:18px;justify-content:flex-start}
+.b-y{background:var(--card);color:#14210f;border-color:var(--card)}
+.b-y:hover{background:#ffe27a}
+.panel .crest,.ph .crest{width:16px;height:19px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.grid2>[hidden]+.b{grid-column:1/-1}
+.incrow{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,54px);gap:8px;align-items:center}
+.incrow+.incrow{margin-top:8px}
+.tn{display:flex;align-items:center;gap:8px;font-weight:600}
+kbd{font:600 12px/1.4 Barlow,sans-serif;border:1px solid rgba(255,255,255,.35);border-radius:5px;padding:0 6px;color:var(--onp2)}
+.panel .note{margin-top:auto;font-size:14px;color:var(--onp2)}
+
+/* section heads */
+.sh{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px 56px;align-items:end}
+.sh .kick{margin-top:0}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:clamp(32px,5vw,72px);align-items:center}
+
+/* sponsor guarantee */
+.ctl{margin-top:28px;display:grid;gap:16px}
+.rng label{display:flex;justify-content:space-between;gap:12px;font-weight:600}
+.rng output{font-variant-numeric:tabular-nums;color:var(--okc)}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:transparent;cursor:pointer;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--okc) var(--p,70%),var(--chip) var(--p,70%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-10px;border-radius:50%;background:var(--card);border:3px solid var(--ink)}
+input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:var(--chip)}
+input[type=range]::-moz-range-progress{height:8px;border-radius:4px;background:var(--okc)}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--card);border:3px solid var(--ink)}
+.scale{display:flex;justify-content:space-between;font-size:14px;color:var(--mute);margin-top:-4px}
+.btns{display:flex;flex-wrap:wrap;gap:10px}
+.log{font-size:15px;color:var(--mute);min-height:3em}
+.mon{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:clamp(16px,2.4vw,28px)}
+.mon-h{display:flex;justify-content:space-between;align-items:baseline;gap:6px 12px;flex-wrap:wrap;margin-bottom:14px}
+.mon-h b{font:700 26px/1.1 "Barlow Condensed",sans-serif}
+.mon-h span{color:var(--mute);font-size:15px;font-variant-numeric:tabular-nums}
+.gr{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) auto;grid-template-areas:"n b v" "n s s";gap:6px 16px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
+.gn{grid-area:n;display:flex;align-items:center;gap:10px;font-weight:600;line-height:1.2}
+.gn i{width:12px;height:12px;border-radius:3px;background:var(--c);flex:none}
+.gb{grid-area:b;height:14px;border-radius:7px;background:var(--chip);overflow:hidden;display:flex}
+.gb .f{background:var(--okc);height:100%;transition:width .3s}
+.gb .o{height:100%;background:repeating-linear-gradient(135deg,var(--red) 0 4px,#f4a19c 4px 8px);transition:width .3s}
+.gv{grid-area:v;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600;font-size:15px}
+.gs{grid-area:s;font-size:14px;color:var(--mute)}
+.gs.ok{color:var(--okc);font-weight:600}
+.gs.warn{color:var(--red);font-weight:600}
+.mon-f{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:16px;font-size:15px;color:var(--mute)}
+
+/* layout editor */
+.ed-split{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(32px,5vw,72px);align-items:center}
+.edstage{aspect-ratio:16/10;background:var(--bg);border:1px solid var(--line);border-radius:18px;display:grid;place-items:center;padding:20px}
+.ed{position:relative;background:var(--led);border-radius:4px;border:6px solid #0d1511;box-shadow:0 0 0 1px #34483c;color:#fff;font-family:"Barlow Condensed","Arial Narrow",sans-serif}
+.bx{position:absolute;container-type:size;display:grid;place-items:center;border:1px dashed rgba(255,255,255,.3);border-radius:3px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden}
+.bx:hover,.bx:focus-visible,.bx.drag{border:1.5px solid var(--card);background:rgba(255,210,63,.07);outline:none}
+.bx.drag{cursor:grabbing;z-index:2}
+.bx .v{font-weight:800;font-size:min(80cqh,60cqw);line-height:1;font-variant-numeric:tabular-nums}
+.bx .c{font-weight:700;font-size:min(66cqh,24cqw);line-height:1;color:var(--card);font-variant-numeric:tabular-nums}
+.bx .n{display:flex;align-items:center;gap:.3em;font-weight:700;font-size:min(40cqh,12cqw);text-transform:uppercase;letter-spacing:.03em;white-space:nowrap}
+.bx .n .crest{width:.85em;height:1em}
+.bx .sp{display:flex;align-items:center;gap:.35em;font-weight:700;font-size:min(36cqh,8.4cqw);color:#ffcf4a;white-space:nowrap}
+.edcap{display:flex;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;margin-top:12px;font-size:15px;color:var(--mute)}
+.seg2{display:flex;flex-wrap:wrap;gap:8px;margin-top:24px}
+.seg2 button{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:600 15px Barlow,sans-serif;cursor:pointer}
+.seg2 button:hover{border-color:var(--ink)}
+.seg2 button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.bul{list-style:none;padding:0;margin:24px 0 0;display:grid;gap:12px}
+.bul li{display:flex;gap:12px;align-items:flex-start}
+.bul .ico{color:var(--okc);margin-top:1px}
+
+/* phone control */
+.dev{display:grid;grid-template-columns:auto 56px minmax(0,1fr);align-items:center}
+.devcol{display:flex;flex-direction:column;gap:10px}
+.devcap{font-size:14px;color:var(--mute)}
+.phone{width:250px;border-radius:36px;background:#0c120f;padding:9px;box-shadow:0 0 0 1px #2d3d33}
+.ph{border-radius:28px;background:#f3f7f4;color:#0b1a12;overflow:hidden;min-height:470px;display:flex;flex-direction:column}
+.ph-st{display:flex;justify-content:space-between;padding:9px 20px 4px;font-size:12px;font-weight:600}
+.ph-hd{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 14px 12px;border-bottom:1px solid #dbe5df}
+.ph-hd b{font-size:15px}
+.ph-ok{font-size:12px;font-weight:600;color:#0b6b3d;background:#dcf0e4;padding:3px 8px;border-radius:999px;white-space:nowrap}
+.ph-sc{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:14px 10px;text-align:center;background:#0b1a12;color:#fff;margin:12px;border-radius:14px}
+.ph-sc small{display:block;font-size:12px;color:#9fb5a9;font-weight:600}
+.ph-sc b{font:800 38px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.ph-sc .c{font:700 20px/1 "Barlow Condensed",sans-serif;color:var(--card);font-variant-numeric:tabular-nums}
+.ph-g{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 12px}
+.ph-g button{min-height:58px;border-radius:12px;border:0;background:#fff;box-shadow:inset 0 0 0 1px #d0ddd5;font:600 14px/1.2 Barlow,sans-serif;color:#0b1a12;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer}
+.ph-g button:active{background:#e6efe9}
+.ph-g em{font:800 19px/1 "Barlow Condensed",sans-serif;font-style:normal}
+.ph-g .w{grid-column:1/-1;min-height:46px}
+.ph-g .y{background:var(--card);box-shadow:none}
+.ph-ft{margin-top:auto;padding:12px 14px;font-size:12px;color:#56685e;text-align:center}
+.link{position:relative;height:2px;background:repeating-linear-gradient(90deg,var(--line) 0 6px,transparent 6px 12px)}
+.link i{position:absolute;top:-5px;left:0;width:12px;height:12px;border-radius:50%;background:var(--card);box-shadow:0 0 0 2px var(--ink);opacity:0}
+.link.go i{animation:send .55s ease-out}
+@keyframes send{0%{left:0;opacity:1}100%{left:calc(100% - 12px);opacity:1}}
+
+/* matchday route */
+.mday{background:var(--deep);color:#fff}
+.mday .kick{color:var(--onp2)}
+.route{list-style:none;padding:0;margin:40px 0 0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));position:relative}
+.route::before{content:"";position:absolute;left:calc(100%/14);right:calc(100%/14);top:42px;height:3px;background:rgba(255,255,255,.22)}
+.route button{position:relative;display:grid;justify-items:center;gap:8px;width:100%;background:none;border:0;color:var(--onp2);font:600 16px Barlow,sans-serif;cursor:pointer;padding:0 4px}
+.route small{font-size:14px;font-weight:500;color:#9fc2ad;font-variant-numeric:tabular-nums}
+.route .dot{width:30px;height:30px;border-radius:50%;background:var(--deep);border:3px solid rgba(255,255,255,.4);transition:background .2s,border-color .2s,transform .2s}
+.route button:hover .dot{border-color:#fff}
+.route button[aria-current=true]{color:#fff}
+.route button[aria-current=true] .dot{background:var(--card);border-color:var(--card);transform:scale(1.2)}
+.mdv{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:clamp(28px,4vw,56px);align-items:center;margin-top:36px}
+.mdv h3{font-size:clamp(30px,3vw,40px)}
+.mdv p{color:var(--onp2);margin-top:12px;font-size:18px;max-width:30em}
+.ms{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;gap:1.6cqw;text-transform:uppercase}
+.ms small{font-size:3.4cqw;font-weight:600;color:#a5bfb0;letter-spacing:.06em}
+.ms-cd b{font-size:22cqw;line-height:.85;font-weight:800;color:var(--card);font-variant-numeric:tabular-nums}
+.ms-cd span{font-size:4.4cqw;font-weight:700}
+.ms-in{display:flex;align-items:center;justify-content:center;gap:4cqw;text-align:left}
+.pn{font-size:30cqw;line-height:.8;font-weight:800}
+.ms-in strong{display:block;font-size:8.5cqw;line-height:.95;font-weight:800}
+.ms-in span{display:block;font-size:4cqw;color:#a5bfb0;font-weight:600;margin-top:1cqw}
+.sor{display:grid;grid-template-columns:4cqw 11cqw repeat(5,4.6cqw) 8cqw;align-items:center;gap:1.8cqw;font-size:5cqw;font-weight:700}
+.sor i{width:4.6cqw;height:4.6cqw;border-radius:50%}
+.sor .y{background:#35d07f}
+.sor .n{background:var(--red)}
+.sor .e{border:.4cqw solid #3d5649}
+.sor b{font-size:7cqw;color:var(--card);text-align:right}
+.ms-rep{text-transform:none;justify-items:stretch;text-align:left;padding:0 8cqw;width:100%}
+.ms-rep small{text-transform:uppercase}
+.ms-rep .rs{font-size:6cqw;font-weight:800;text-transform:uppercase}
+.ms-rep ul{list-style:none;margin:0;padding:0;display:grid;gap:1cqw;font:500 3.6cqw/1.2 Barlow,sans-serif;color:#dbeae1}
+.ms-rep li span{display:inline-block;width:8cqw;color:var(--card);font-weight:700}
+
+/* features, reliability, steps, faq */
+.fgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:44px;border-top:1px solid var(--line)}
+.f{padding:26px 28px 26px 0;border-bottom:1px solid var(--line)}
+.f .ico{width:30px;height:30px;color:var(--okc)}
+.f h3{margin:12px 0 6px}
+.f p{color:var(--mute);font-size:16px}
+.rel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:clamp(32px,5vw,72px)}
+.rgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px 40px}
+.rgrid h3{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.rgrid .ico{color:var(--okc);width:28px;height:28px}
+.rgrid p{color:var(--mute)}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px;margin-top:44px}
+.step{border-top:3px solid var(--ink);padding-top:20px}
+.step .ico{width:34px;height:34px;color:var(--okc)}
+.step h3{margin:14px 0 8px;font-size:26px}
+.step p{color:var(--mute)}
+.step a{color:var(--okc);font-weight:600}
+.after{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;margin-top:40px}
+.after span{color:var(--mute);font-size:15px}
+.faq{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:clamp(32px,5vw,72px);align-items:start}
+.faq>div:first-child{position:sticky;top:104px}
+details{border-bottom:1px solid var(--line)}
+details:first-child{border-top:1px solid var(--line)}
+summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:20px 0;font-weight:600;font-size:19px;line-height:1.3}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font:400 30px/1 Barlow,sans-serif;color:var(--mute);transition:transform .2s;flex:none}
+details[open] summary::after{transform:rotate(45deg)}
+details p{padding:0 0 22px;color:var(--mute);max-width:62ch}
+details a{color:var(--okc);font-weight:600}
+
+/* closing */
+.final{background:var(--pitch);color:#fff}
+.final-g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(32px,5vw,72px);align-items:center}
+.final h2{font-size:clamp(38px,4.6vw,58px);font-weight:800}
+.final p{color:var(--onp2);margin-top:16px;font-size:18px}
+.field{display:grid;gap:8px;margin:28px 0 22px;max-width:380px}
+.field label{font-weight:600}
+.field input{font:500 17px Barlow,sans-serif;min-height:50px;padding:0 16px;border-radius:12px;border:2px solid rgba(255,255,255,.5);background:var(--deep);color:#fff;width:100%}
+.field input::placeholder{color:#9fc2ad}
+.field input:focus{border-color:var(--card)}
+footer{background:var(--deep);color:var(--onp2)}
+.foot{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap;align-items:center}
+.foot ul{display:flex;flex-wrap:wrap;gap:8px 24px;list-style:none;margin:0;padding:0}
+.foot a{text-decoration:none}
+.foot a:hover{color:#fff}
+.foot small{display:block;margin-top:8px;font-size:14px}
+.mcta{position:fixed;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom,0px));z-index:40;display:none}
+.mcta .btn{width:100%;box-shadow:0 0 0 3px var(--deep)}
+
+@media (max-width:1100px){.nav .hide-m{display:none}.fgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:980px){.hero-top,.stage,.split,.ed-split,.mdv,.rel,.faq,.final-g,.sh{grid-template-columns:minmax(0,1fr)}.stage .panel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.stage .panel>*{grid-column:1/-1}.stage .panel>#ctlScore{grid-column:1}.stage .panel>.ctlMore{grid-column:2}.dev{max-width:720px}.faq>div:first-child{position:static}}
+@media (max-width:720px){.nav ul{display:none}.nav .btn{margin-left:auto}.route{grid-template-columns:repeat(4,minmax(0,1fr));row-gap:22px}.route::before{display:none}.steps{grid-template-columns:minmax(0,1fr);gap:28px}.rgrid{grid-template-columns:minmax(0,1fr)}.fgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.f{padding-right:16px}.mcta{display:flex;visibility:hidden;transform:translateY(calc(100% + 24px));transition:transform .3s,visibility .3s}.mcta.on{transform:none;visibility:visible}.stage .panel{display:flex;align-items:stretch}}
+@media (max-width:600px){body{font-size:16px}.ticks{display:none}.dev{grid-template-columns:minmax(0,1fr);justify-items:center;gap:20px}.link{display:none}.devcol{width:100%}.gr{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n v" "b b" "s s"}.phone{width:236px}.cta-row .btn{flex:1 1 auto}}
+@media (max-width:420px){.fgrid{grid-template-columns:minmax(0,1fr)}.incrow{grid-template-columns:minmax(0,1fr) repeat(3,46px)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="m-crown" viewBox="0 0 24 24"><path fill="currentColor" d="M2.5 19l1.6-11 4.6 4.3L12 4l3.3 8.3L19.9 8l1.6 11z"/></symbol>
+<symbol id="m-wheel" viewBox="0 0 24 24"><g fill="none" stroke="currentColor"><circle cx="12" cy="12" r="8.5" stroke-width="3"/><path d="M12 4v16M4 12h16" stroke-width="1.6"/></g><circle cx="12" cy="12" r="3" fill="currentColor"/></symbol>
+<symbol id="m-wheat" viewBox="0 0 24 24"><path d="M12 22V8" stroke="currentColor" stroke-width="1.8" fill="none"/><g fill="currentColor"><ellipse cx="12" cy="4.6" rx="2" ry="3"/><ellipse cx="9.2" cy="10" rx="1.8" ry="3" transform="rotate(-35 9.2 10)"/><ellipse cx="14.8" cy="10" rx="1.8" ry="3" transform="rotate(35 14.8 10)"/><ellipse cx="9.2" cy="15.4" rx="1.8" ry="3" transform="rotate(-35 9.2 15.4)"/><ellipse cx="14.8" cy="15.4" rx="1.8" ry="3" transform="rotate(35 14.8 15.4)"/></g></symbol>
+<symbol id="m-ball" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path fill="currentColor" d="M12 7.4l4.4 3.2-1.7 5.1H9.3l-1.7-5.1z"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M4.5 12.5l5 5L19.5 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-stream" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="13" height="12" rx="2"/><path d="M15.5 10.5l6-3.5v10l-6-3.5"/><circle cx="7" cy="10.5" r="1.3" fill="currentColor" stroke="none"/></g></symbol>
+<symbol id="i-intro" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20.5c1-4 4-6.2 7.5-6.2s6.5 2.2 7.5 6.2"/></g></symbol>
+<symbol id="i-cards" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.5" y="5" width="9" height="13" rx="1.6" transform="rotate(-8 8 11.5)"/><rect x="11.5" y="6" width="9" height="13" rx="1.6" transform="rotate(8 16 12.5)"/></g></symbol>
+<symbol id="i-goal" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 19V6.5h19V19"/><path d="M2.5 11h19M8.8 6.5V19M15.2 6.5V19" stroke-width="1" opacity=".6"/><circle cx="12" cy="17" r="2.6" style="fill:var(--bg)"/></g></symbol>
+<symbol id="i-music" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5.5l11-2V16"/><circle cx="6.5" cy="18" r="2.6"/><circle cx="17.5" cy="16" r="2.6"/></g></symbol>
+<symbol id="i-ann" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 10v4h3.5l7 4.5v-13L7 10z"/><path d="M17.5 9a4.2 4.2 0 010 6M7 14l1 5h2.5"/></g></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.8 2M9.5 2.5h5M12 2.5V6"/></g></symbol>
+<symbol id="i-media" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="13" rx="1.8"/><path d="M8 21h8M8 10.5l2.8 2.8 5-5"/></g></symbol>
+<symbol id="i-shot" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M5.6 5.6c3 2.6 3 10.2 0 12.8M18.4 5.6c-3 2.6-3 10.2 0 12.8"/></g></symbol>
+<symbol id="i-sports" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="1.5"/><path d="M12 5v14"/><circle cx="12" cy="12" r="3"/><path d="M2.5 9.5h2.5v5H2.5M21.5 9.5H19v5h2.5"/></g></symbol>
+<symbol id="i-lang" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 4.5h17v11.5H10l-5 4v-4H3.5z"/><path d="M9 13l3-6.5 3 6.5M10.1 10.8h3.8"/></g></symbol>
+<symbol id="i-idea" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21.2h4"/><path d="M12 2.8a6.2 6.2 0 00-3.9 11c.6.6.9 1.3.9 2.2h6c0-.9.3-1.6.9-2.2A6.2 6.2 0 0012 2.8z"/></g></symbol>
+<symbol id="i-offline" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="1.6"/><path d="M8 20h8M12 16v4M8.5 10l2.3 2.3 4.7-4.6"/></g></symbol>
+<symbol id="i-recover" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.2 12a7.8 7.8 0 102.6-5.8"/><path d="M4 3.5v4.4h4.4"/><path d="M12 8v4.2l2.6 1.6"/></g></symbol>
+<symbol id="i-screen" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="12.5" rx="1.6"/><path d="M8 20.5h8M12 16.5v4M9 10.2h6M12 7.2v6"/></g></symbol>
+<symbol id="i-backup" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3.5" width="9" height="7" rx="1.2"/><rect x="13" y="13.5" width="9" height="7" rx="1.2"/><path d="M11 7h3.5a2.5 2.5 0 012.5 2.5v4"/><path d="M14.8 11.3l2.2 2.2 2.2-2.2"/></g></symbol>
+<symbol id="i-key" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15.5" r="4.5"/><path d="M11.3 12.2L20 3.5M16.5 7l3 3M14.3 9.2l2 2"/></g></symbol>
+<symbol id="i-pc" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="12.5" rx="1.6"/><path d="M8 20.5h8M12 16.5v4"/><path d="M12 7v6M9.4 10.6L12 13l2.6-2.4"/></g></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="2.5" width="11" height="19" rx="2.4"/><path d="M10.8 18.2h2.4"/></g></symbol>
+</svg>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="logo" href="#top" aria-label="ArenaCue, naar boven">
+      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="7" fill="#ffd23f"/><rect x="6.5" y="8" width="6.5" height="14" rx="1.5" fill="#07472a"/><rect x="17" y="8" width="6.5" height="14" rx="1.5" fill="#07472a"/><circle cx="15" cy="12.5" r="1.3" fill="#07472a"/><circle cx="15" cy="17.5" r="1.3" fill="#07472a"/></svg>
+      ArenaCue
+    </a>
+    <ul>
+      <li><a href="#sponsors">Sponsors</a></li>
+      <li class="hide-m"><a href="#indeling">Indeling</a></li>
+      <li><a href="#bediening">Bediening</a></li>
+      <li class="hide-m"><a href="#wedstrijddag">Wedstrijddag</a></li>
+      <li><a href="#vragen">Vragen</a></li>
+    </ul>
+    <a class="btn btn-y" href="https://arenacue.be/portal" data-cta="nav-buy">Licentie kopen</a>
+  </div>
+</header>
+
+<main>
+<section class="hero band" id="top">
+  <div class="wrap">
+    <div class="hero-top">
+      <div>
+        <h1>Elk doelpunt groot in beeld. Elke sponsor op tijd.</h1>
+        <p class="lede">ArenaCue is scorebordsoftware voor sportclubs. Score, wedstrijdklok, sponsorclips en livestream-overlay draai je vanaf één pc, zonder internet. Bedienen doe je met laptop, toetsenbord of gsm.</p>
+      </div>
+      <div>
+        <div class="cta-row">
+          <a class="btn btn-y" href="https://arenacue.be/portal" data-cta="hero-buy">Licentie kopen</a>
+          <a class="btn btn-o" href="#wedstrijddag" data-cta="hero-how">Zo werkt het</a>
+        </div>
+        <ul class="ticks">
+          <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Voetbal, futsal, basketbal, volleybal en hockey</li>
+          <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Windows en macOS, gsm-app voor Android</li>
+          <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Geen internet nodig tijdens de wedstrijd</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="boardcol">
+        <div class="screen live" id="board" role="img" aria-label="Stadionscherm met de stand van de voorbeeldwedstrijd"></div>
+        <p class="sample">Clubs, spelers en sponsors op deze pagina zijn voorbeelden.</p>
+      </div>
+      <div class="panel" aria-label="Bedieningspaneel">
+        <div class="panel-h"><h2>Probeer het zelf</h2><span class="livedot">Live</span></div>
+        <div class="seg" role="group" aria-label="Sport">
+          <button type="button" data-act="sport" data-sport="voetbal" aria-pressed="true">Voetbal</button>
+          <button type="button" data-act="sport" data-sport="futsal" aria-pressed="false">Futsal</button>
+          <button type="button" data-act="sport" data-sport="basketbal" aria-pressed="false">Basketbal</button>
+          <button type="button" data-act="sport" data-sport="volleybal" aria-pressed="false">Volleybal</button>
+          <button type="button" data-act="sport" data-sport="hockey" aria-pressed="false">Hockey</button>
+        </div>
+        <div id="ctlScore" class="grid2"></div>
+        <div class="ctlMore" style="display:grid;gap:10px">
+          <div class="grid2">
+            <button type="button" class="b" data-act="clock"><span data-k="clkbtn">Pauze klok</span><kbd>spatie</kbd></button>
+            <button type="button" class="b" data-act="event"><span data-k="evlbl">Gele kaart</span></button>
+          </div>
+          <div class="grid2">
+            <button type="button" class="b b-y" data-act="clip">Sponsorclip</button>
+            <button type="button" class="b" data-act="ann">Aankondiging</button>
+          </div>
+        </div>
+        <p class="note">Dit is het scherm zoals je publiek het ziet. In de echte app bedien je het vanuit het controlepaneel of met je gsm.</p>
+      </div>
+    </div>
+  </div>
+</section>
+<div class="turf" aria-hidden="true"></div>
+
+<section class="band" id="sponsors">
+  <div class="wrap split">
+    <div>
+      <h2>Elke sponsor krijgt de schermtijd die hij betaalde.</h2>
+      <p class="kick">Boek per sponsor een aantal seconden of volledige vertoningen. ArenaCue verdeelt ze over de wedstrijd. Valt er een goal midden in een clip, dan haalt het de gemiste tijd zelf in tijdens de volgende fase.</p>
+      <div class="ctl">
+        <div class="rng">
+          <label for="gmin">Speelminuut <output id="gminl" for="gmin">63'</output></label>
+          <input type="range" id="gmin" min="0" max="90" step="1" value="63">
+          <div class="scale" aria-hidden="true"><span>Aftrap</span><span>Rust</span><span>Einde</span></div>
+        </div>
+        <div class="btns">
+          <button type="button" class="btn btn-l" id="gint">Goal tijdens een clip</button>
+        </div>
+        <p class="log" id="glog" aria-live="polite">Schuif door de wedstrijd, of laat een goal een sponsorclip onderbreken.</p>
+      </div>
+    </div>
+    <div class="mon">
+      <div class="mon-h"><b>Sponsortijd deze wedstrijd</b><span id="gtot"></span></div>
+      <div id="glist"></div>
+      <div class="mon-f">
+        <span>Na de wedstrijd: proof-of-play per sponsor als CSV of PDF.</span>
+        <button type="button" class="btn btn-d" id="gcsv">Voorbeeldrapport downloaden</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band tint" id="indeling">
+  <div class="wrap ed-split">
+    <div>
+      <div class="edstage" id="edstage"><div class="ed" id="ed" aria-label="Indeling van het scorebord"></div></div>
+      <div class="edcap"><span id="edpos" aria-live="polite"></span><span id="edres"></span></div>
+    </div>
+    <div>
+      <h2>Zet het scorebord waar jij het wil.</h2>
+      <p class="kick">Sleep de blokken naar hun plek. Dat werkt voor elk scherm: een 16:9-scherm, een brede LED-strip langs het veld of een vierkante cube.</p>
+      <div class="seg2" role="group" aria-label="Schermformaat">
+        <button type="button" data-shape="wide" aria-pressed="true">Scherm 16:9</button>
+        <button type="button" data-shape="bar" aria-pressed="false">LED-strip</button>
+        <button type="button" data-shape="sq" aria-pressed="false">Cube</button>
+      </div>
+      <ul class="bul">
+        <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span>Bewaar meerdere indelingen. ArenaCue kiest zelf de juiste per sport en per fase, bijvoorbeeld een andere voor de rust.</span></li>
+        <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span>Met Probeer op scherm zie je een nieuwe indeling eerst op het echte scherm, voor je hem bewaart.</span></li>
+        <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span>Pixel-perfect op je LED-wand: stel het canvas in op de exacte resolutie van je panelen.</span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="bediening">
+  <div class="wrap split">
+    <div>
+      <h2>Druk op je gsm, het stadionscherm volgt.</h2>
+      <p class="kick">Met de ArenaCue-app voor Android bedien je score, klok, sponsors en aankondigingen van langs de lijn. Probeer de knoppen op de gsm hiernaast.</p>
+      <ul class="bul">
+        <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span>Koppelen met een QR-code en pincode, over het netwerk van je club. Internet is niet nodig.</span></li>
+        <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span>Zit de gsm op een ander netwerk, dan kan het ook via de cloud.</span></li>
+        <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span>Liever een toetsenbord? De spatiebalk start en stopt de klok.</span></li>
+        <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span>ArenaCue leest de officiële klok van de jurytafel mee: Bodet/Mobatime, Stramatel, Swiss Timing of Daktronics.</span></li>
+      </ul>
+    </div>
+    <div class="dev">
+      <div class="phone">
+        <div class="ph">
+          <div class="ph-st"><span>20:41</span><span>Wifi kantine</span></div>
+          <div class="ph-hd"><b>ArenaCue Control</b><span class="ph-ok">Verbonden</span></div>
+          <div class="ph-sc"><div><small>LIN</small><b data-k="s0">2</b></div><div class="c" data-k="clk">67:24</div><div><small>OOS</small><b data-k="s1">1</b></div></div>
+          <div class="ph-g">
+            <button type="button" data-act="score" data-team="0" data-inc="1"><span>Lindeveld</span><em>+1</em></button>
+            <button type="button" data-act="score" data-team="1" data-inc="1"><span>Oosthoek</span><em>+1</em></button>
+            <button type="button" data-act="clock"><span>Klok</span><em data-k="clkbtn2">Pauze</em></button>
+            <button type="button" data-act="event"><span data-k="evlbl">Gele kaart</span><em>Toon</em></button>
+            <button type="button" class="w y" data-act="clip">Sponsorclip nu</button>
+            <button type="button" class="w" data-act="ann">Aankondiging tonen</button>
+          </div>
+          <div class="ph-ft">Gekoppeld met de wedstrijd-pc</div>
+        </div>
+      </div>
+      <div class="link" id="link" aria-hidden="true"><i></i></div>
+      <div class="devcol">
+        <div class="screen live" id="mirror" role="img" aria-label="Stadionscherm dat de gsm volgt"></div>
+        <span class="devcap">Stadionscherm</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band mday" id="wedstrijddag">
+  <div class="wrap">
+    <div class="sh">
+      <h2>Van aftellen tot eindverslag, in één app.</h2>
+      <p class="kick">Een thuiswedstrijd heeft meer momenten dan een stand. ArenaCue heeft voor elk moment een scherm klaar, en jij kiest wanneer.</p>
+    </div>
+    <ol class="route" id="route" aria-label="Momenten van een wedstrijddag"></ol>
+    <div class="mdv">
+      <div class="screen" id="rscreen" aria-live="polite"></div>
+      <div>
+        <h3 id="rtitle"></h3>
+        <p id="rdesc"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="functies">
+  <div class="wrap">
+    <div class="sh">
+      <h2>En alles wat een wedstrijddag nog vraagt.</h2>
+      <p class="kick">Geen losse programma's voor muziek, stream en intro's. Het zit in dezelfde app, met dezelfde knoppen.</p>
+    </div>
+    <div class="fgrid">
+      <div class="f"><svg class="ico" aria-hidden="true"><use href="#i-sports"/></svg><h3>Vijf sporten, eigen regels</h3><p>Juiste periodes, fouten, sets en straftijden voor voetbal, futsal, basketbal, volleybal en hockey.</p></div>
+      <div class="f"><svg class="ico" aria-hidden="true"><use href="#i-shot"/></svg><h3>Shotclock en balbezit</h3><p>Shotclock, tienden in de laatste minuut en de balbezitpijl voor basketbal.</p></div>
+      <div class="f"><svg class="ico" aria-hidden="true"><use href="#i-cards"/></svg><h3>Kaarten en wissels</h3><p>Gele, rode en groene kaarten en wissels komen groot in beeld.</p></div>
+      <div class="f"><svg class="ico" aria-hidden="true"><use href="#i-goal"/></svg><h3>Strafschoppenreeks</h3><p>Een eigen scherm met elke trap, zodra de reeks begint.</p></div>
+      <div class="f"><svg class="ico" aria-hidden="true"><use href="#i-intro"/></svg><h3>Team- en spelersintro</h3><p>Opkomst met foto, rugnummer en positie, handmatig of automatisch na elkaar.</p></div>
+      <div class="f"><svg class="ico" aria-hidden="true"><use href="#i-stream"/></svg><h3>Livestream-overlay</h3><p>Score, klok en sponsors bovenop je livestream, met een eigen indeling en audiomixer.</p></div>
+      <div class="f"><svg class="ico" aria-hidden="true"><use href="#i-music"/></svg><h3>Muziekspeler</h3><p>Je eigen nummers voor opkomst en rust, met afspeellijst en keuze van geluidskaart.</p></div>
+      <div class="f"><svg class="ico" aria-hidden="true"><use href="#i-ann"/></svg><h3>Aftellen en aankondigingen</h3><p>Aftellen naar de aftrap en een boodschap voor het publiek, over elk scherm heen.</p></div>
+      <div class="f"><svg class="ico" aria-hidden="true"><use href="#i-clock"/></svg><h3>Officiële klok volgen</h3><p>Leest mee met de console van de jurytafel. Valt het signaal weg, dan loopt de eigen klok door.</p></div>
+      <div class="f"><svg class="ico" aria-hidden="true"><use href="#i-media"/></svg><h3>Mediacontrole</h3><p>Test je clips en logo's vooraf op ontbrekende bestanden en codecfouten.</p></div>
+      <div class="f"><svg class="ico" aria-hidden="true"><use href="#i-lang"/></svg><h3>Vijf talen</h3><p>Bedien ArenaCue in het Nederlands, Frans, Engels, Duits of Italiaans.</p></div>
+      <div class="f"><svg class="ico" aria-hidden="true"><use href="#i-idea"/></svg><h3>Functie aanvragen</h3><p>Mis je iets? Vraag het aan vanuit de app. Een nieuwe versie meldt zich vanzelf.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band tint" id="betrouwbaar">
+  <div class="wrap rel">
+    <div>
+      <h2>Gemaakt voor het moment dat iedereen kijkt.</h2>
+      <p class="kick">Een vastgelopen scherm in de 89e minuut vergeet niemand. Daarom draait ArenaCue lokaal en herstelt het zichzelf waar het kan.</p>
+    </div>
+    <div class="rgrid">
+      <div><h3><svg class="ico" aria-hidden="true"><use href="#i-offline"/></svg>Geen internet nodig</h3><p>Score, klok, sponsors en video draaien op je eigen pc. Valt het wifi uit, de wedstrijd loopt door.</p></div>
+      <div><h3><svg class="ico" aria-hidden="true"><use href="#i-recover"/></svg>Verder na een crash</h3><p>Start ArenaCue opnieuw en kies Hervatten: de sessie van daarnet staat klaar.</p></div>
+      <div><h3><svg class="ico" aria-hidden="true"><use href="#i-screen"/></svg>Beeld dat terugkomt</h3><p>Loopt de grafische kaart vast, dan laadt ArenaCue het stadionscherm zelf opnieuw.</p></div>
+      <div><h3><svg class="ico" aria-hidden="true"><use href="#i-backup"/></svg>Backup naar een andere pc</h3><p>Database, clips en logo's in één backup. Zet hem terug op een andere pc en speel verder.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="starten">
+  <div class="wrap">
+    <div class="sh">
+      <h2>Zaterdag al live? Zo begin je.</h2>
+      <p class="kick">Geen installateur nodig. Een vrijwilliger met een laptop en een kabel naar het scherm is genoeg.</p>
+    </div>
+    <div class="steps">
+      <div class="step"><svg class="ico" aria-hidden="true"><use href="#i-key"/></svg><h3>Kies je licentie</h3><p>Je krijgt een licentiesleutel en de download voor Windows of macOS.</p></div>
+      <div class="step"><svg class="ico" aria-hidden="true"><use href="#i-pc"/></svg><h3>Installeer op de wedstrijd-pc</h3><p>Windows 10 of 11 (64-bit) of macOS 12+, 8 GB RAM en een SSD. Veel video? Neem 16 GB. <a href="https://arenacue.be/vereisten">Alle vereisten</a></p></div>
+      <div class="step"><svg class="ico" aria-hidden="true"><use href="#i-phone"/></svg><h3>Scherm aansluiten, gsm koppelen</h3><p>Kies welke monitor het stadionscherm is, scan de QR-code met de app en je bent klaar voor de aftrap.</p></div>
+    </div>
+    <div class="after">
+      <a class="btn btn-d" href="https://arenacue.be/portal" data-cta="steps-buy">Licentie kopen</a>
+      <span>Je sleutel en download vind je daarna in het klantenportaal.</span>
+    </div>
+  </div>
+</section>
+
+<section class="band tint" id="vragen">
+  <div class="wrap faq">
+    <div>
+      <h2>Veelgestelde vragen</h2>
+      <p class="kick">Staat je vraag er niet bij? Neem contact op via het klantenportaal.</p>
+    </div>
+    <div>
+      <details name="faq" open><summary>Heb ik internet nodig tijdens de wedstrijd?</summary><p>Nee. Scorebord, klok, sponsors en video draaien lokaal op je wedstrijd-pc. Internet heb je alleen nodig om te downloaden, je licentie te activeren en updates op te halen.</p></details>
+      <details name="faq"><summary>Welke computer heb ik nodig?</summary><p>Windows 10 of 11 (64-bit) of macOS 12 of nieuwer, minstens 8 GB RAM, een SSD en een videouitgang voor het stadionscherm. Speel je veel video, kies dan 16 GB RAM. Alles staat bij de <a href="https://arenacue.be/vereisten">systeemvereisten</a>.</p></details>
+      <details name="faq"><summary>Werkt het met ons LED-scherm?</summary><p>Als je pc er beeld naartoe kan sturen, ja: via HDMI, DisplayPort of de videoprocessor van je LED-wand. Je kiest per pc welke monitor het stadionscherm is en zet het canvas op de resolutie van je panelen, ook voor een brede LED-strip of een cube.</p></details>
+      <details name="faq"><summary>Welke sporten ondersteunt ArenaCue?</summary><p>Voetbal, futsal, basketbal, volleybal en hockey. Elke sport heeft zijn eigen periodes, klok en extra's: shotclock en balbezitpijl bij basketbal, sets bij volleybal, straftijden en groene kaarten bij hockey, strafschoppen bij voetbal, futsal en hockey.</p></details>
+      <details name="faq"><summary>Kan ik bedienen met mijn gsm?</summary><p>Ja, met de ArenaCue-app voor Android. Je koppelt hem met een QR-code en pincode over het netwerk van je club. Zit de gsm op een ander netwerk, dan kan het ook via de cloud.</p></details>
+      <details name="faq"><summary>Hoe toon ik sponsors dat ze in beeld kwamen?</summary><p>ArenaCue houdt bij wat er op het scherm kwam. Na de wedstrijd exporteer je een proof-of-play-rapport als CSV of PDF, per sponsor of voor alle wedstrijden samen.</p></details>
+      <details name="faq"><summary>Wat als de pc het begeeft tijdens de match?</summary><p>Na een crash vraagt ArenaCue bij het opstarten of je de vorige sessie wil hervatten. Gaat de pc echt niet meer, dan zet je de backup terug op een andere pc en speel je daar verder.</p></details>
+      <details name="faq"><summary>Hoe krijg ik nieuwe versies?</summary><p>Is er een update, dan toont ArenaCue een melding met downloadknop en krijg je als licentiehouder een mail.</p></details>
+    </div>
+  </div>
+</section>
+
+<section class="band final" id="koop">
+  <div class="wrap final-g">
+    <div>
+      <h2>Klaar voor je volgende thuiswedstrijd?</h2>
+      <p>Typ je clubnaam en zie hoe hij op het scherm staat.</p>
+      <div class="field">
+        <label for="club">Naam van je club</label>
+        <input id="club" type="text" maxlength="22" placeholder="Bijvoorbeeld KSV Dorpsveld" autocomplete="organization">
+      </div>
+      <div class="cta-row">
+        <a class="btn btn-y" href="https://arenacue.be/portal" data-cta="final-buy">Licentie kopen</a>
+        <a class="btn btn-o" href="https://arenacue.be/vereisten" data-cta="final-req">Systeemvereisten</a>
+      </div>
+    </div>
+    <div class="screen" role="img" aria-label="Voorbeeld van je eigen club op het stadionscherm">
+      <div class="sc">
+        <div class="tm"><div class="nm"><i class="crest" style="--c1:#ffd23f;--c2:#0c6a3e"></i><span data-club>Jouw club</span></div><div class="sco">0</div><div class="ext"></div></div>
+        <div class="md"><div class="clk">0:00</div><div class="per">Zaterdag 20:00</div></div>
+        <div class="tm"><div class="nm"><span>Bezoekers</span><i class="crest" style="--c1:#ffffff;--c2:#5b6b62"></i></div><div class="sco">0</div><div class="ext"></div></div>
+        <div class="spn"><div class="wm on" style="color:#ffcf4a"><svg class="mk" aria-hidden="true"><use href="#m-crown"/></svg><span>Jouw sponsor hier</span></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="band" style="padding-block:40px">
+  <div class="wrap foot">
+    <div>
+      <a class="logo" href="#top">ArenaCue</a>
+      <small>Scorebord, sponsors en livestream voor sportclubs. © 2026 ArenaCue</small>
+    </div>
+    <ul>
+      <li><a href="https://arenacue.be/portal">Licentie &amp; download</a></li>
+      <li><a href="https://arenacue.be/vereisten">Systeemvereisten</a></li>
+      <li><a href="https://arenacue.be/privacy">Privacy</a></li>
+    </ul>
+  </div>
+</footer>
+
+<div class="mcta" id="mcta"><a class="btn btn-y" href="https://arenacue.be/portal" data-cta="mobile-buy">Licentie kopen</a></div>
+
+<script>
+{
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+
+const T=[{n:'Lindeveld',f:'FC Lindeveld',code:'LIN',c1:'#e5322d',c2:'#ffffff'},{n:'Oosthoek',f:'SV Oosthoek',code:'OOS',c1:'#1d5bd8',c2:'#ffd23f'}];
+const SP=[
+  {n:'Brouwerij De Kroon',m:'crown',c:'#ffcf4a',bg:'#7a0f1f',slogan:'Proef de derde helft.'},
+  {n:'Garage Vermeulen',m:'wheel',c:'#9cc0ff',bg:'#123577',slogan:'Winterbanden? Vandaag nog gewisseld.'},
+  {n:'Bakkerij Peeters',m:'wheat',c:'#ffd9a0',bg:'#6b3a0c',slogan:'Vers brood, elke ochtend vanaf 6 uur.'},
+  {n:'Sportshop Lambrechts',m:'ball',c:'#8ff0c4',bg:'#0b5a3c',slogan:'De nieuwe clubshirts zijn binnen.'}
+];
+const SPORTS={
+  voetbal:{clk:'up',t:67*60+24,per:'2e helft',inc:[1],sc:[2,1],ev:'card',big:'Goal'},
+  futsal:{clk:'down',t:12*60+38,per:'2e helft',inc:[1],sc:[3,2],fouls:[3,5],ev:'card',big:'Goal'},
+  basketbal:{clk:'down',t:6*60+12,per:'Q3',inc:[1,2,3],sc:[58,54],fouls:[2,4],ev:'to',shot:1,tenths:1},
+  volleybal:{clk:'none',per:'Set 3',inc:[1],sc:[18,16],sets:[1,1],ev:'to'},
+  hockey:{clk:'down',t:9*60+5,per:'Q2',inc:[1],sc:[1,1],ev:'card',big:'Goal'}
+};
+const ANN=['Welkom aan alle supporters van FC Lindeveld','De frituur is open tot het einde van de rust','Bedankt aan onze sponsors en vrijwilligers'];
+
+const mark=m=>`<svg class="mk" aria-hidden="true"><use href="#m-${m}"/></svg>`;
+const crest=i=>`<i class="crest" style="--c1:${T[i].c1};--c2:${T[i].c2}"></i>`;
+const clipBg=s=>`linear-gradient(135deg,${s.bg} 0%,#050c08 150%)`;
+const teamCol=i=>`<div class="tm"><div class="nm">${i?`<span>${T[i].n}</span>${crest(i)}`:`${crest(i)}<span>${T[i].n}</span>`}</div><div class="sco" data-k="s${i}"></div><div class="ext" data-k="x${i}"></div></div>`;
+const logos=()=>SP.map(s=>`<div style="color:${s.c}">${mark(s.m)}<span>${s.n}</span></div>`).join('');
+function boardHTML(){
+  return `<div class="sc">${teamCol(0)}<div class="md"><div class="clk" data-k="clk"></div><div class="per" data-k="per"></div><div class="shot" data-k="shot"></div></div>${teamCol(1)}
+  <div class="spn">${SP.map((s,i)=>`<div class="wm${i?'':' on'}" data-sp="${i}" style="color:${s.c}">${mark(s.m)}<span>${s.n}</span></div>`).join('')}</div></div>
+  <div class="lb"><div class="lbl">${[0,1].map(i=>`<div class="lrow">${crest(i)}<b>${T[i].code}</b><span data-k="s${i}"></span></div>`).join('')}<div class="lclk" data-k="clk"></div><div class="llogos">${logos()}</div></div>
+  <div class="clip"><div class="clipin"></div><i class="prog"></i></div><div class="lbot"><span data-k="per"></span><span>Sponsorclip</span></div></div>
+  <div class="ov"></div><div class="ann"><span></span></div>`;
+}
+$$('.screen.live').forEach(b=>{b.innerHTML=boardHTML();});
+
+let S, P;
+const set=(k,v)=>{$$(`[data-k="${k}"]`).forEach(e=>{if(e.textContent!==v)e.textContent=v;});};
+function fmt(ms){
+  let s=Math.max(0,ms)/1000;
+  if(P.tenths&&s<60)return (Math.floor(s*10)/10).toFixed(1);
+  s=P.clk==='down'?Math.ceil(s):Math.floor(s);
+  return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+}
+function render(){
+  set('s0',String(S.sc[0]));set('s1',String(S.sc[1]));
+  set('clk',P.sets?`${S.sets[0]}–${S.sets[1]}`:fmt(S.t));
+  set('per',P.sets?`Set ${Math.min(5,S.sets[0]+S.sets[1]+1)}`:S.per);
+  set('shot',P.shot?String(Math.ceil(S.shot/1000)):'');
+  for(const i of [0,1])set('x'+i,P.fouls?`Fouten ${S.fouls[i]}`:P.sets?(S.serve===i?'● Opslag':''):'');
+  set('clkbtn',S.run?'Pauze klok':'Start klok');
+  set('clkbtn2',S.run?'Pauze':'Start');
+  set('evlbl',P.ev==='card'?'Gele kaart':'Time-out');
+}
+function flash(i){
+  $$(`.live [data-k="s${i}"]`).forEach(e=>{e.classList.remove('fl');void e.offsetWidth;e.classList.add('fl');});
+}
+let ovT;
+function overlay(type,i){
+  const t=T[i];let h='';
+  if(type==='goal')h=`<div class="o-goal" style="--c1:${t.c1}"><b>${P.big}</b><span>${t.f}</span><em>${S.sc[0]} – ${S.sc[1]}</em></div>`;
+  else if(type==='card')h=`<div class="o-card"><i class="yc"></i><div><b>Gele kaart</b><span>${t.f}</span></div></div>`;
+  else if(type==='to')h=`<div class="o-card"><i class="tob">1:00</i><div><b>Time-out</b><span>${t.f}</span></div></div>`;
+  else h=`<div class="o-goal" style="--c1:${t.c1}"><b>${type==='match'?'Winst':'Set'}</b><span>${t.f}</span><em>Sets ${S.sets[0]} – ${S.sets[1]}</em></div>`;
+  $$('.live .ov').forEach(o=>{o.innerHTML=h;o.classList.add('on');});
+  clearTimeout(ovT);ovT=setTimeout(()=>$$('.live .ov').forEach(o=>o.classList.remove('on')),2600);
+}
+function score(i,n){
+  if(P.sets){
+    S.sc[i]+=1;S.serve=i;
+    const tgt=S.sets[0]+S.sets[1]===4?15:25;
+    if(S.sc[i]>=tgt&&S.sc[i]-S.sc[1-i]>=2){
+      S.sets[i]++;const won=S.sets[i]===3;
+      overlay(won?'match':'set',i);S.sc=[0,0];
+      if(won)setTimeout(()=>{S.sets=[0,0];render();},2600);
+    }else flash(i);
+    render();return;
+  }
+  S.sc[i]+=n;
+  if(P.shot)S.shot=24000;
+  if(P.big)overlay('goal',i);else flash(i);
+  render();
+}
+let clipT;
+function playClip(){
+  const s=SP[spi];
+  $$('.live').forEach(b=>{
+    const c=$('.clip',b);c.style.background=clipBg(s);c.style.color=s.c;
+    const ci=$('.clipin',c);ci.innerHTML=`${mark(s.m)}<b>${s.n}</b><span>${s.slogan}</span>`;
+    const p=$('.prog',c);[ci,p].forEach(x=>{x.style.animation='none';void x.offsetWidth;x.style.animation='';});
+    b.classList.add('clipmode');
+  });
+  clearTimeout(clipT);clipT=setTimeout(()=>$$('.live').forEach(b=>b.classList.remove('clipmode')),8000);
+}
+let annT,annI=0;
+function announce(){
+  const t=ANN[annI++%ANN.length];
+  $$('.live .ann').forEach(a=>{a.firstChild.textContent=t;a.classList.add('on');});
+  clearTimeout(annT);annT=setTimeout(()=>$$('.live .ann').forEach(a=>a.classList.remove('on')),6000);
+}
+function buildControls(){
+  const word=P.sets?'Punt':P.big?'Goal':'';
+  $('#ctlScore').className=P.inc.length>1?'':'grid2';
+  $('#ctlScore').innerHTML=P.inc.length>1
+    ?[0,1].map(i=>`<div class="incrow"><span class="tn">${crest(i)}${T[i].n}</span>${P.inc.map(n=>`<button type="button" class="b" data-act="score" data-team="${i}" data-inc="${n}" aria-label="${n} punt${n>1?'en':''} ${T[i].n}">+${n}</button>`).join('')}</div>`).join('')
+    :[0,1].map(i=>`<button type="button" class="b big" data-act="score" data-team="${i}" data-inc="1">${crest(i)}<span>${word} ${T[i].n}</span></button>`).join('');
+  const pi=P.inc[P.inc.length>1?1:0];
+  $$('.phone [data-act=score]').forEach(b=>{b.dataset.inc=pi;$('em',b).textContent='+'+pi;});
+  $$('[data-act=clock]').forEach(b=>{b.hidden=P.clk==='none';});
+}
+function setSport(k){
+  P=SPORTS[k];
+  S={sport:k,sc:[...P.sc],t:(P.t||0)*1000,run:P.clk!=='none',shot:14000,fouls:P.fouls?[...P.fouls]:null,sets:P.sets?[...P.sets]:null,per:P.per,serve:0,evT:1};
+  $$('.live').forEach(b=>{b.dataset.sport=k;b.classList.remove('clipmode');});
+  $$('.live .ov').forEach(o=>o.classList.remove('on'));
+  $$('[data-act=sport]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.sport===k)));
+  buildControls();render();
+}
+function act(a,el){
+  if(a==='score')score(+el.dataset.team,+el.dataset.inc||1);
+  else if(a==='clock'){if(P.clk==='none')return;if(!S.run&&P.clk==='down'&&S.t<=0)S.t=P.t*1000;S.run=!S.run;render();}
+  else if(a==='event'){
+    if(P.ev==='card')overlay('card',S.evT);
+    else{overlay('to',S.evT);S.run=false;}
+    if(P.fouls&&P.ev==='card')S.fouls[S.evT]++;
+    S.evT=1-S.evT;render();
+  }
+  else if(a==='clip')playClip();
+  else if(a==='ann')announce();
+  else if(a==='sport')setSport(el.dataset.sport);
+}
+const link=$('#link');
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;
+  act(b.dataset.act,b);
+  if(b.closest('.phone')){link.classList.remove('go');void link.offsetWidth;link.classList.add('go');}
+});
+let heroVis=true;
+const heroIO=new IntersectionObserver(es=>{heroVis=es[0].isIntersecting;});heroIO.observe($('#board'));
+document.addEventListener('keydown',e=>{
+  if(e.code==='Space'&&heroVis&&(e.target===document.body||e.target===document.documentElement)){e.preventDefault();act('clock');}
+});
+let last=performance.now();
+setInterval(()=>{
+  const now=performance.now(),dt=now-last;last=now;
+  if(!S.run||P.clk==='none')return;
+  if(P.clk==='up')S.t+=dt;
+  else{S.t-=dt;if(S.t<=0){S.t=0;S.run=false;}}
+  if(P.shot){S.shot-=dt;if(S.shot<=0){S.shot=24000;$$('.live .shot').forEach(x=>{x.classList.add('buzz');setTimeout(()=>x.classList.remove('buzz'),600);});}}
+  render();
+},100);
+let spi=0;
+setInterval(()=>{
+  if(document.hidden)return;
+  spi=(spi+1)%SP.length;
+  $$('.live .wm').forEach(w=>w.classList.toggle('on',+w.dataset.sp===spi));
+},4000);
+setSport('voetbal');
+
+/* sponsor guarantee */
+const G=[{s:0,b:240},{s:1,b:180},{s:2,b:120},{s:3,b:6,pl:1}];
+const gi=[];let gm=63;
+const gl=$('#glist'),gr=$('#gmin');
+gl.innerHTML=G.map(g=>`<div class="gr"><div class="gn"><i style="--c:${SP[g.s].bg}"></i>${SP[g.s].n}</div><div class="gb"><span class="f"></span><span class="o"></span></div><div class="gv"></div><div class="gs"></div></div>`).join('');
+const later=m=>m<45?'in de rust':'na het laatste fluitsignaal';
+function gCalc(k){
+  const g=G[k],base=g.b*gm/90,raw=g.pl?Math.floor(base):Math.round(base);
+  let o=0;for(const x of gi){if(x.k===k&&x.m<=gm&&gm<(x.m<45?45:90))o+=x.lost;}
+  o=Math.min(o,raw);const d=raw-o,u=g.pl?' vertoningen':' s';
+  let txt,cls='';
+  if(o>0){txt=`${o}${g.pl?(o>1?' vertoningen':' vertoning'):' s'} tegoed, wordt ingehaald ${later(gm)}`;cls='warn';}
+  else if(gm>=90){txt='Gehaald';cls='ok';}
+  else txt=g.pl?'Alleen volledige vertoningen tellen mee':'Op schema';
+  return {g,d,o,u,txt,cls};
+}
+function gRender(){
+  let tb=0,td=0;
+  $$('.gr',gl).forEach((r,k)=>{
+    const c=gCalc(k);
+    $('.f',r).style.width=(c.d/c.g.b*100)+'%';
+    $('.o',r).style.width=(c.o/c.g.b*100)+'%';
+    $('.gv',r).textContent=`${c.d} / ${c.g.b}${c.u}`;
+    const s=$('.gs',r);s.textContent=c.txt;s.className='gs '+c.cls;
+    if(!c.g.pl){tb+=c.g.b;td+=c.d;}
+  });
+  $('#gminl').textContent=gm>=90?"90', einde":gm===45?"45', rust":gm===0?"0', aftrap":`${gm}', ${gm<45?'1e':'2e'} helft`;
+  $('#gtot').textContent=`${td} van ${tb} s in beeld`;
+  gr.style.setProperty('--p',(gm/90*100)+'%');
+  $('#gint').disabled=gm>=90||gm===0;
+}
+gr.addEventListener('input',()=>{gm=+gr.value;gRender();});
+$('#gint').addEventListener('click',()=>{
+  const k=Math.floor(gm/7)%G.length,g=G[k],n=SP[g.s].n;
+  gi.push({k,m:gm,lost:g.pl?1:12});
+  $('#glog').textContent=g.pl
+    ?`${gm}': goal tijdens de clip van ${n}. Die vertoning telt niet mee, ArenaCue toont de clip opnieuw ${later(gm)}.`
+    :`${gm}': goal tijdens de clip van ${n}. ArenaCue haalt de gemiste 12 s ${later(gm)} in.`;
+  gRender();
+});
+$('#gcsv').addEventListener('click',()=>{
+  const rows=[['Wedstrijd','FC Lindeveld - SV Oosthoek (voorbeeld)'],['Minuut',gm],[],['Sponsor','Telling','Geboekt','In beeld','Tegoed','Status']];
+  G.forEach((g,k)=>{const c=gCalc(k);rows.push([SP[g.s].n,g.pl?'Volledige vertoningen':'Seconden',g.b,c.d,c.o,c.txt]);});
+  const csv='﻿'+rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(';')).join('\r\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  a.download='proof-of-play-voorbeeld.csv';document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+});
+gRender();
+
+/* layout editor */
+const ed=$('#ed'),est=$('#edstage');
+const BX={home:'Thuisploeg',hs:'Score thuis',clock:'Klok',as:'Score uit',away:'Uitploeg',spon:'Sponsor'};
+const BXH={home:`<span class="n">${crest(0)}Lindeveld</span>`,hs:'<span class="v">2</span>',clock:'<span class="c">67:24</span>',as:'<span class="v">1</span>',away:`<span class="n">Oosthoek${crest(1)}</span>`,spon:`<span class="sp">${mark('crown')}Brouwerij De Kroon</span>`};
+const PRE={
+  wide:{r:16/9,res:'Canvas 1920 × 1080',p:{home:[4,7,34,15],hs:[9,25,24,40],clock:[39,9,22,22],as:[67,25,24,40],away:[62,7,34,15],spon:[4,72,92,21]}},
+  bar:{r:1920/360,res:'LED-strip 1920 × 360',p:{home:[1,14,19,72],hs:[21,8,9,84],clock:[31,16,18,68],as:[50,8,9,84],away:[60,14,19,72],spon:[80,14,19,72]}},
+  sq:{r:1,res:'Cube 1024 × 1024',p:{home:[5,5,43,12],away:[52,5,43,12],hs:[8,19,37,34],as:[55,19,37,34],clock:[22,56,56,15],spon:[5,76,90,19]}}
+};
+let shape='wide',L={};
+ed.innerHTML=Object.keys(BX).map(id=>`<div class="bx" tabindex="0" role="button" aria-label="${BX[id]} verplaatsen" data-id="${id}">${BXH[id]}</div>`).join('');
+const place=b=>{const p=L[b.dataset.id];b.style.left=p[0]+'%';b.style.top=p[1]+'%';b.style.width=p[2]+'%';b.style.height=p[3]+'%';};
+const readout=id=>{$('#edpos').textContent=id?`${BX[id]}: ${L[id][0]}% van links, ${L[id][1]}% van boven`:'Sleep een blok, of gebruik de pijltjestoetsen.';};
+function fit(){
+  const cs=getComputedStyle(est);
+  const W=est.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
+  const H=est.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);
+  const r=PRE[shape].r;let w=W,h=w/r;if(h>H){h=H;w=h*r;}
+  ed.style.width=Math.floor(w)+'px';ed.style.height=Math.floor(h)+'px';
+}
+function setShape(s){
+  shape=s;L=JSON.parse(JSON.stringify(PRE[s].p));
+  $$('.bx',ed).forEach(place);
+  $('#edres').textContent=PRE[s].res;
+  $$('[data-shape]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.shape===s)));
+  fit();readout(null);
+}
+$$('[data-shape]').forEach(b=>b.addEventListener('click',()=>setShape(b.dataset.shape)));
+const edRO=new ResizeObserver(fit);edRO.observe(est);
+let drag=null;
+ed.addEventListener('pointerdown',e=>{
+  const b=e.target.closest('.bx');if(!b)return;
+  e.preventDefault();b.focus({preventScroll:true});b.setPointerCapture(e.pointerId);
+  const r=ed.getBoundingClientRect(),p=L[b.dataset.id];
+  drag={b,id:b.dataset.id,sx:e.clientX,sy:e.clientY,ox:p[0],oy:p[1],W:r.width,H:r.height};
+  b.classList.add('drag');readout(drag.id);
+});
+ed.addEventListener('pointermove',e=>{
+  if(!drag)return;const p=L[drag.id];
+  p[0]=clamp(Math.round(drag.ox+(e.clientX-drag.sx)/drag.W*100),0,100-p[2]);
+  p[1]=clamp(Math.round(drag.oy+(e.clientY-drag.sy)/drag.H*100),0,100-p[3]);
+  place(drag.b);readout(drag.id);
+});
+const endDrag=()=>{if(drag){drag.b.classList.remove('drag');drag=null;}};
+ed.addEventListener('pointerup',endDrag);ed.addEventListener('pointercancel',endDrag);
+ed.addEventListener('keydown',e=>{
+  const b=e.target.closest('.bx');if(!b)return;
+  const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(!d)return;
+  e.preventDefault();const p=L[b.dataset.id],st=e.shiftKey?5:1;
+  p[0]=clamp(p[0]+d[0]*st,0,100-p[2]);p[1]=clamp(p[1]+d[1]*st,0,100-p[3]);
+  place(b);readout(b.dataset.id);
+});
+ed.addEventListener('focusin',e=>{const b=e.target.closest('.bx');if(b)readout(b.dataset.id);});
+setShape('wide');
+
+/* matchday route */
+const mini=(a,b,c,p)=>`<div class="sc">${[0,1].map(i=>`<div class="tm" style="order:${i*2}"><div class="nm">${i?`<span>${T[i].n}</span>${crest(i)}`:`${crest(i)}<span>${T[i].n}</span>`}</div><div class="sco">${i?b:a}</div><div class="ext"></div></div>`).join('')}<div class="md" style="order:1"><div class="clk">${c}</div><div class="per">${p}</div></div><div class="spn" style="order:3"><div class="wm on" style="color:${SP[1].c}">${mark(SP[1].m)}<span>${SP[1].n}</span></div></div></div>`;
+const ST=[
+  {t:"−15'",k:'Aftellen',d:'Terwijl het publiek binnenkomt, telt het scherm af naar de geplande aftrap.',h:()=>`<div class="ms ms-cd"><small>Aftrap over</small><b data-cd>12:48</b><span>FC Lindeveld – SV Oosthoek</span></div>`},
+  {t:"−3'",k:'Opkomst',d:'Teamopkomst en spelersintro met foto, rugnummer en positie. Handmatig of automatisch na elkaar.',h:()=>`<div class="ms ms-in"><b class="pn" style="color:${T[0].c1}">10</b><div><small>FC Lindeveld</small><strong>Jonas Maes</strong><span>Middenvelder</span></div></div>`},
+  {t:"0'",k:'Aftrap',d:'Score, klok en sponsorband op het scherm. Jij drukt op start, de klok loopt tot jij hem stopt.',h:()=>mini(0,0,'0:00','1e helft')},
+  {t:"23'",k:'Goal',d:'Eén druk op de knop: de goal-animatie in de kleuren van de club, daarna terug naar de stand.',h:()=>`<div class="ov on"><div class="o-goal" style="--c1:${T[0].c1}"><b>Goal</b><span>Jonas Maes 23'</span><em>1 – 0</em></div></div>`},
+  {t:"45'",k:'Rust',d:'Sponsorclips met de stand in een L-balk eromheen, muziek in de luidsprekers en een boodschap voor het publiek.',cls:'clipmode',h:()=>`<div class="lb"><div class="lbl"><div class="lrow">${crest(0)}<b>LIN</b><span>1</span></div><div class="lrow">${crest(1)}<b>OOS</b><span>0</span></div><div class="lclk">45:00</div><div class="llogos">${logos()}</div></div><div class="clip" style="background:${clipBg(SP[0])};color:${SP[0].c}"><div class="clipin">${mark(SP[0].m)}<b>${SP[0].n}</b><span>${SP[0].slogan}</span></div><i class="prog"></i></div><div class="lbot"><span>Rust</span><span>Sponsorclip</span></div></div><div class="ann on"><span>De frituur is open tot de tweede helft</span></div>`},
+  {t:"120'",k:"Penalty's",d:'Gaat het tot strafschoppen, dan krijgt de reeks een eigen, rustig scherm met elke trap.',h:()=>`<div class="ms"><small>Strafschoppen</small>${[[0,['y','y','n','y','y'],4],[1,['y','n','y','y','e'],3]].map(([i,r,n])=>`<div class="sor">${crest(i)}<span>${T[i].code}</span>${r.map(c=>`<i class="${c}"></i>`).join('')}<b>${n}</b></div>`).join('')}</div>`},
+  {t:'Einde',k:'Verslag',d:'Na het laatste fluitsignaal druk je het wedstrijdverslag af, en krijgen je sponsors hun proof-of-play.',h:()=>`<div class="ms ms-rep"><small>Wedstrijdverslag</small><b class="rs">Lindeveld 1 – 0 Oosthoek</b><ul><li><span>23'</span>Goal Jonas Maes</li><li><span>41'</span>Gele kaart Wout Claes</li><li><span>67'</span>Wissel Robbe Janssens voor Jonas Maes</li></ul></div>`}
+];
+const route=$('#route'),rs=$('#rscreen');
+route.innerHTML=ST.map((s,i)=>`<li><button type="button" data-r="${i}"><small>${s.t}</small><span class="dot"></span>${s.k}</button></li>`).join('');
+let ri=0,auto=true,rvis=false;
+function go(i){
+  ri=i;
+  $$('#route button').forEach((b,j)=>b.setAttribute('aria-current',String(j===i)));
+  rs.className='screen'+(ST[i].cls?' '+ST[i].cls:'');rs.innerHTML=ST[i].h();
+  $('#rtitle').textContent=`${ST[i].k}, ${ST[i].t}`;$('#rdesc').textContent=ST[i].d;
+}
+route.addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;auto=false;go(+b.dataset.r);});
+const rIO=new IntersectionObserver(es=>{rvis=es[0].isIntersecting;},{threshold:.4});rIO.observe(rs);
+setInterval(()=>{if(auto&&rvis&&!RM&&!document.hidden)go((ri+1)%ST.length);},4500);
+let cd=768;
+setInterval(()=>{cd=cd>0?cd-1:768;const e=$('[data-cd]',rs);if(e)e.textContent=Math.floor(cd/60)+':'+String(cd%60).padStart(2,'0');},1000);
+go(0);
+
+/* closing board and sticky buy bar */
+const club=$('#club');
+club.addEventListener('input',()=>{const v=club.value.trim()||'Jouw club';$$('[data-club]').forEach(e=>{e.textContent=v;});});
+const mc=$('#mcta'),seen=new Map();
+const mIO=new IntersectionObserver(es=>{
+  es.forEach(x=>seen.set(x.target,x.isIntersecting));
+  const hero=seen.get($('#top')),end=seen.get($('#koop'))||seen.get($('footer'));
+  mc.classList.toggle('on',hero===false&&!end);
+});
+[$('#top'),$('#koop'),$('footer')].forEach(el=>mIO.observe(el));
+}
+</script>
+</body>
+</html>
