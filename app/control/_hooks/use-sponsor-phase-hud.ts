@@ -35,6 +35,7 @@ import {
 } from "@/lib/sponsor-telemetry";
 import {
   applySponsorBudgetCapToSpreadPhase,
+  sponsorSpreadBudgetReached,
   allActiveSponsorSectionBudgetsExhausted,
   hudRosterPhase,
   secondsUntilNextSponsorSlot,
@@ -523,6 +524,7 @@ export function useSponsorPhaseHud(match: Match | null): SponsorPhaseHudModel {
         liveClipSponsorId: match
           ? rotationLiveClipSponsorId(match, section, sponsorLedger, now)
           : null,
+        skipAppearance: sponsorSpreadBudgetReached(match, section, football ? match.status : sponsorWindow.mediaStatus, sponsorLedger, sponsorSlotMapMatch, t, sponsors, cycleBudgetForever, now, rotationBudgetSeconds),
       });
       if (sponsorInterrupted) return base;
       const capped = applySponsorBudgetCapToSpreadPhase(base, {
@@ -577,6 +579,7 @@ export function useSponsorPhaseHud(match: Match | null): SponsorPhaseHudModel {
         liveClipSponsorId: match
           ? rotationLiveClipSponsorId(match, "halftime", sponsorLedger, now)
           : null,
+        skipAppearance: sponsorSpreadBudgetReached(match, "halftime", undefined, sponsorLedger, sponsorSlotMapHalftime, t, sponsors, cycleBudgetForever, now, rotationBudgetSeconds),
       });
       if (sponsorInterrupted) return base;
       const capped = applySponsorBudgetCapToSpreadPhase(base, {
@@ -670,6 +673,9 @@ export function useSponsorPhaseHud(match: Match | null): SponsorPhaseHudModel {
       liveClipSponsorId: match
         ? rotationLiveClipSponsorId(match, "prematch", sponsorLedger, now)
         : null,
+      skipAppearance: match
+        ? sponsorSpreadBudgetReached(match, "prematch", undefined, sponsorLedger, sponsorSlotMapPrematch, t, sponsors, cycleBudgetForever, now, rotationBudgetSeconds)
+        : undefined,
     });
     if (sponsorInterrupted) return base;
     const capped = applySponsorBudgetCapToSpreadPhase(base, {
@@ -732,6 +738,7 @@ export function useSponsorPhaseHud(match: Match | null): SponsorPhaseHudModel {
       liveClipSponsorId: match
         ? rotationLiveClipSponsorId(match, "postmatch", sponsorLedger, now)
         : null,
+      skipAppearance: sponsorSpreadBudgetReached(match, "postmatch", undefined, sponsorLedger, sponsorSlotMapPostmatch, t, sponsors, cycleBudgetForever, now, rotationBudgetSeconds),
     });
     if (sponsorInterrupted) return base;
     const capped = applySponsorBudgetCapToSpreadPhase(base, {
