@@ -26,6 +26,7 @@ import {
   reportSponsorClipStart,
 } from "@/lib/use-socket";
 import { mediaUrl } from "@/lib/media-url";
+import { MEDIA_HANDOVER_HOLD_MS, mediaHandoverHoldSrc, type ShownPicture } from "@/lib/media-handover-hold";
 import { reportDisplayPlaybackToMain } from "@/lib/report-display-playback";
 import {
   reportDisplayMediaDiagnostic,
@@ -355,6 +356,12 @@ export function SponsorBudgetRotation({
   const [sponsorSwitchReleaseUntilMs, setSponsorSwitchReleaseUntilMs] = useState(0);
   const [sponsorSwitchHoldFrame, setSponsorSwitchHoldFrame] = useState<string | null>(null);
   const lastCompletedVideoFrameRef = useRef<string | null>(null);
+  /** Laatste beeld op het scherm, en het beeld dat tijdens een overgang blijft staan. */
+  const shownPictureRef = useRef<ShownPicture | null>(null);
+  /** De video die nu op het scherm staat: bij een wissel komt daar het laatste frame vandaan. */
+  const shownVideoElRef = useRef<HTMLVideoElement | null>(null);
+  const clipLayerRef = useRef<HTMLDivElement | null>(null);
+  const [handoverHold, setHandoverHold] = useState<string | null>(null);
   const telemetryClipRef = useRef<{
     key: string;
     matchId: string;
@@ -1185,6 +1192,10 @@ export function SponsorBudgetRotation({
       if (!isPlaybackOwner) return;
       if (!current || current.item.type !== "VIDEO") return;
       lastCompletedVideoFrameRef.current = holdFrameDataUrl ?? null;
+      if (shownPictureRef.current?.type === "VIDEO") {
+        shownPictureRef.current.src = holdFrameDataUrl ?? null;
+        shownPictureRef.current.endedAtMs = Date.now();
+      }
       const sec =
         Number.isFinite(actualSec) && actualSec > 0 ? actualSec : current.playSec;
       if (earlyEndedCommitTimerRef.current != null) return;
@@ -1590,6 +1601,58 @@ export function SponsorBudgetRotation({
     followMode && current && slideMs > 0 ? Math.min(1, followElapsedMs / slideMs) : null;
   const followClipExpired =
     followMode && current && slideMs > 0 && followElapsedMs >= slideMs + 750;
+  /**
+   * Overgang tussen twee clips: het laatste beeld blijft staan tot de volgende clip echt op het
+   * scherm staat (of hooguit `MEDIA_HANDOVER_HOLD_MS`). Met `chrome="clear"` (de rust) ligt het
+   * scorebord vlak onder deze laag: elk moment zonder beeld was een scorebordflits.
+   * Layout-effect: het beeld staat er al vóór de eerste lege frame getekend wordt.
+   */
+  const currentClipKey = current
+    ? `${current.sponsorId}-${current.mediaId}-${current.item.path}-${cycleId}-${slideTick}`
+    : null;
+  const handoverHoldAllowed = !followMode && (sponsorIdFilter != null || scheduledAppearanceKey === undefined);
+  useLayoutEffect(() => {
+    const prev = shownPictureRef.current;
+    /**
+     * Wisselde het rooster al naar de volgende clip voor de video zijn `ended` gaf, dan is er
+     * nog geen laatste frame. Het video-element bestaat nog (net uit de pagina gehaald): neem
+     * het frame er nu uit.
+     */
+    if (prev && prev.key !== currentClipKey && prev.type === "VIDEO" && !prev.src && shownVideoElRef.current) {
+      prev.src = captureVideoHoldFrame(shownVideoElRef.current);
+      prev.endedAtMs = Date.now();
+    }
+    if (prev && prev.key !== currentClipKey) shownVideoElRef.current = null;
+    const src = mediaHandoverHoldSrc(prev, currentClipKey, Date.now(), handoverHoldAllowed);
+    if (shownPictureRef.current && shownPictureRef.current.key !== currentClipKey) shownPictureRef.current = null;
+    if (src) setHandoverHold(src);
+  }, [currentClipKey, handoverHoldAllowed]);
+  useEffect(() => {
+    if (!handoverHoldAllowed) setHandoverHold(null);
+  }, [handoverHoldAllowed]);
+  useEffect(() => {
+    if (!handoverHold) return;
+    const id = window.setTimeout(() => setHandoverHold(null), MEDIA_HANDOVER_HOLD_MS);
+    return () => window.clearTimeout(id);
+  }, [handoverHold]);
+  const onClipShown = useCallback(
+    (positionSec?: number) => {
+      if (current && currentClipKey) {
+        shownPictureRef.current = {
+          key: currentClipKey,
+          type: current.item.type === "VIDEO" ? "VIDEO" : "IMAGE",
+          src: current.item.type === "VIDEO" ? null : mediaUrl(current.item.path),
+          endedAtMs: null,
+        };
+        shownVideoElRef.current =
+          current.item.type === "VIDEO" ? (clipLayerRef.current?.querySelector("video") ?? null) : null;
+      }
+      setHandoverHold(null);
+      markClipShown(positionSec);
+    },
+    [current, currentClipKey, markClipShown],
+  );
+
   const slideElapsed = useTimedSlideProgress(
     showPreviewProgress && current && !followMode ? slideMs : 0,
     current ? `${current.sponsorId}-${current.mediaId}-${slideTick}` : "none",
@@ -1639,7 +1702,7 @@ export function SponsorBudgetRotation({
           (!cycleBudgetForever && !current && playedClipRef.current));
 
   return (
-    <div className={`absolute inset-0 overflow-hidden ${chrome === "clear" ? "" : "bg-black"}`}>
+    <div ref={clipLayerRef} className={`absolute inset-0 overflow-hidden ${chrome === "clear" ? "" : "bg-black"}`}>
       {mediaHandoffInProgress ? (
         sponsorSwitchHoldFrame ? (
           <img
@@ -1669,7 +1732,7 @@ export function SponsorBudgetRotation({
               followMode && followClip ? Math.max(0, followElapsedMs) : undefined
             }
             onVideoEnded={handleVideoEnded}
-            onShown={followMode ? undefined : markClipShown}
+            onShown={followMode ? undefined : onClipShown}
             onImageError={followMode ? undefined : () => skipUnplayableImage("image_error")}
             onVideoPlayheadSec={followMode ? undefined : observeClipPlayhead}
             onVideoPlaying={() => setSponsorSwitchHoldFrame(null)}
@@ -1703,6 +1766,19 @@ export function SponsorBudgetRotation({
           alt=""
           className="pointer-events-none absolute inset-0 z-10 size-full bg-black"
           style={{ objectFit: mediaObjectFit, objectPosition: "center" }}
+          aria-hidden
+        />
+      )}
+      {handoverHold && (
+        <img
+          src={handoverHold}
+          alt=""
+          className="pointer-events-none absolute inset-0 z-20 size-full"
+          style={
+            mediaObjectFit === "contain"
+              ? { objectFit: "contain", objectPosition: "center", background: "#000" }
+              : DISPLAY_COVER_MEDIA_STYLE
+          }
           aria-hidden
         />
       )}
