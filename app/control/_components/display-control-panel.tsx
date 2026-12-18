@@ -104,7 +104,13 @@ export function DisplayControlPanel({ activeMatch }: { activeMatch: Match | null
     await window.electronAPI.reloadDisplayWindow();
   }, []);
 
-  const { data: mediaRaw, reload: reloadMedia } = useApi<MediaItem[]>("/api/media");
+  /**
+   * Het paneel blijft gemount: herladen bij elke statuswijziging. Toevoegen, aanpassen en
+   * verwijderen in het Media-tabblad raken de status, zodat de snelle knoppen en de zoeklijst
+   * geen verwijderde media blijven tonen en nieuwe media meteen zien.
+   */
+  const stateStamp = encodeURIComponent(state?.updatedAt ?? "");
+  const { data: mediaRaw, reload: reloadMedia } = useApi<MediaItem[]>(`/api/media?_=${stateStamp}`);
   const mediaList = useMemo(
     () =>
       (mediaRaw ?? [])
@@ -835,7 +841,7 @@ export function DisplayControlPanel({ activeMatch }: { activeMatch: Match | null
                     <Button
                       type="button"
                       variant={active ? "default" : "outline"}
-                      className={`h-10 min-w-0 flex-1 justify-start gap-1.5 px-2.5 text-left ${
+                      className={`h-auto min-h-10 min-w-0 flex-1 justify-start gap-1.5 px-2.5 py-1.5 text-left ${
                         active
                           ? "shadow-[0_0_0_2px_hsl(var(--primary)/0.2)]"
                           : "border-primary/45 bg-background hover:bg-primary/10"
@@ -844,7 +850,7 @@ export function DisplayControlPanel({ activeMatch }: { activeMatch: Match | null
                       onClick={() => void playMediaOnce(media.id)}
                     >
                       <Play className="size-3.5 shrink-0 fill-current" />
-                      <span className="min-w-0 truncate text-xs font-black leading-tight">
+                      <span className="min-w-0 whitespace-normal break-words text-xs font-black leading-tight [overflow-wrap:anywhere]">
                         {quickMediaButtonLabel(media)}
                       </span>
                     </Button>
