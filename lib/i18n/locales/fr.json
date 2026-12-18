@@ -1440,6 +1440,7 @@
     "auto": "Auto",
     "prev": "← Précédent",
     "nextBtn": "Suivant →",
+    "finishBtn": "Terminer l'intro →",
     "showTeamIntro": "Afficher l’intro équipe",
     "orderDialogTitle": "Préparer l’ordre d’intro joueur",
     "orderDialogDesc": "Préparez l’ordre à l’avance. Pendant l’annonce, il suffit de cliquer sur Suivant.",

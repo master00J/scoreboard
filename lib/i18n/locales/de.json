@@ -1440,6 +1440,7 @@
     "auto": "Auto",
     "prev": "← Zurück",
     "nextBtn": "Weiter →",
+    "finishBtn": "Intro beenden →",
     "showTeamIntro": "Mannschaftsintro zeigen",
     "orderDialogTitle": "Spielerintro-Reihenfolge vorbereiten",
     "orderDialogDesc": "Bereiten Sie die Reihenfolge im Voraus vor. Während der Ansage müssen Sie nur auf Weiter klicken.",

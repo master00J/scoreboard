@@ -1440,6 +1440,7 @@
     "auto": "Auto",
     "prev": "← Precedente",
     "nextBtn": "Avanti →",
+    "finishBtn": "Termina intro →",
     "showTeamIntro": "Mostra intro squadra",
     "orderDialogTitle": "Prepara ordine intro giocatori",
     "orderDialogDesc": "Prepara l’ordine in anticipo. Durante l’annuncio basta cliccare Avanti.",
