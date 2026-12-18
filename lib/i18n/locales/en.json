@@ -1440,6 +1440,7 @@
     "auto": "Auto",
     "prev": "← Previous",
     "nextBtn": "Next →",
+    "finishBtn": "End intro →",
     "showTeamIntro": "Show team intro",
     "orderDialogTitle": "Prepare player intro order",
     "orderDialogDesc": "Prepare the order in advance. During the announcement you only need to click Next.",

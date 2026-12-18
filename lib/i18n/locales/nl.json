@@ -1440,6 +1440,7 @@
     "auto": "Auto",
     "prev": "← Vorige",
     "nextBtn": "Volgende →",
+    "finishBtn": "Intro afsluiten →",
     "showTeamIntro": "Teamintro tonen",
     "orderDialogTitle": "Spelerintro-volgorde klaarzetten",
     "orderDialogDesc": "Zet vooraf de volgorde klaar. Tijdens de aankondiging hoef je dan enkel op Volgende te klikken.",

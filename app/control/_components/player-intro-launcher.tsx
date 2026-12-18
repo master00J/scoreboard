@@ -19,6 +19,7 @@ import { useLicenseFeatures } from "@/lib/use-license-features";
 import { toast } from "@/components/ui/toast";
 import { getSportProfile } from "@/lib/sports";
 import { fieldLineupFromIntroOrders } from "@/lib/intro-lineup-sync";
+import { isLastIntroPlayer, playerIntroStep } from "@/lib/player-intro-step";
 import type { Match, Player, Team } from "@/lib/types";
 
 export function PlayerIntroLauncher({ match }: { match: Match | null }) {
@@ -103,27 +104,37 @@ export function PlayerIntroLauncher({ match }: { match: Match | null }) {
   /** Het veld mag even leeg zijn tijdens het typen; de intro loopt dan op het standaardtempo. */
   const advanceEverySec = playerIntroIntervalSec(intervalSec);
 
+  /**
+   * Intro afgelopen: terug naar wat er stond vóór de intro (bv. scorebord met sponsors), niet
+   * altijd naar alleen het scorebord.
+   */
+  function finishIntro() {
+    setAutoAdvance(false);
+    const resume = resumeModeRef.current ?? programmedMode();
+    resumeModeRef.current = null;
+    sendCommand({ type: "display:setMode", mode: resume });
+  }
+
+  /** Automatisch of met Volgende/Vorige: na de laatste speler sluit de intro af. */
+  function step(dir: -1 | 1) {
+    const next = playerIntroStep(idx, players.length, dir);
+    if (!next) return;
+    if (next.kind === "end") {
+      finishIntro();
+      return;
+    }
+    sendCommand({
+      type: "display:setMode",
+      mode: "PLAYER_INTRO",
+      meta: { activePlayerId: players[next.index]!.id },
+    });
+  }
+
   useEffect(() => {
     if (!autoAdvance) return;
     if (state?.mode !== "PLAYER_INTRO") return;
     if (players.length === 0) return;
-    const id = setInterval(() => {
-      const nextIdx = idx < 0 ? 0 : idx + 1;
-      if (nextIdx >= players.length) {
-        setAutoAdvance(false);
-        // Terug naar wat er stond vóór de intro (bv. scorebord met sponsors), niet altijd naar
-        // alleen het scorebord.
-        const resume = resumeModeRef.current ?? programmedMode();
-        resumeModeRef.current = null;
-        sendCommand({ type: "display:setMode", mode: resume });
-        return;
-      }
-      sendCommand({
-        type: "display:setMode",
-        mode: "PLAYER_INTRO",
-        meta: { activePlayerId: players[nextIdx]!.id },
-      });
-    }, advanceEverySec * 1000);
+    const id = setInterval(() => step(1), advanceEverySec * 1000);
     return () => clearInterval(id);
   }, [autoAdvance, advanceEverySec, players, idx, state?.mode]);
 
@@ -225,16 +236,6 @@ export function PlayerIntroLauncher({ match }: { match: Match | null }) {
       type: "display:setMode",
       mode: "PLAYER_INTRO",
       meta: { activePlayerId: p.id },
-    });
-  }
-
-  function step(dir: -1 | 1) {
-    if (players.length === 0) return;
-    const nextIdx = idx < 0 ? 0 : (idx + dir + players.length) % players.length;
-    sendCommand({
-      type: "display:setMode",
-      mode: "PLAYER_INTRO",
-      meta: { activePlayerId: players[nextIdx]!.id },
     });
   }
 
@@ -387,12 +388,18 @@ export function PlayerIntroLauncher({ match }: { match: Match | null }) {
             </div>
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <Button type="button" variant="outline" onClick={() => step(-1)}>
+            <Button type="button" variant="outline" disabled={idx === 0} onClick={() => step(-1)}>
               {t("playerIntro.prev")}
             </Button>
-            <Button type="button" variant="outline" onClick={() => step(1)}>
-              {t("playerIntro.nextBtn")}
-            </Button>
+            {isLastIntroPlayer(idx, players.length) ? (
+              <Button type="button" onClick={() => step(1)} data-intro-finish>
+                {t("playerIntro.finishBtn")}
+              </Button>
+            ) : (
+              <Button type="button" variant="outline" onClick={() => step(1)}>
+                {t("playerIntro.nextBtn")}
+              </Button>
+            )}
           </div>
         </>
       )}
