@@ -274,10 +274,30 @@ describe("resolveSponsorSpreadPhase — gap na hang", () => {
     expect(afterHang.sponsorFilterId).toBe("sp");
   });
 
-  it("houdt een leesbare scorebordpauze tussen clips", () => {
+  it("speelt ook bij een spleet van 9 s meteen door: korter dan 15 s scorebord oogt als een flits", () => {
     const s = sponsor(60, [10]);
     const map: (string | null)[] = Array(60).fill(null);
     map[20] = "sp";
+    const hangRef: SponsorPhaseHangRef = {
+      current: { sponsorId: "sp", untilMs: 1_000, startedAtMs: 0, startedAtSlotIdx: 0, lastSeenAtMs: 1_000 },
+    };
+    const afterHang = resolveSponsorSpreadPhase(
+      { phase: "scoreboard", sponsorId: null },
+      [s],
+      "prematch",
+      undefined,
+      1_500,
+      hangRef,
+      { slotMap: map, slotT: 11 },
+    );
+    expect(afterHang.phase).toBe("sponsor");
+    expect(hangRef.current?.plannedAtSec).toBe(20);
+  });
+
+  it("houdt een scorebordpauze van minstens 15 s tussen clips", () => {
+    const s = sponsor(60, [10]);
+    const map: (string | null)[] = Array(60).fill(null);
+    map[26] = "sp";
     const hangRef: SponsorPhaseHangRef = {
       current: {
         sponsorId: "sp",
@@ -322,6 +342,37 @@ describe("resolveSponsorSpreadPhase — gap na hang", () => {
     );
     expect(afterHang).toEqual({ phase: "scoreboard", sponsorFilterId: null });
     expect(hangRef.current).toBeNull();
+  });
+});
+
+describe("resolveSponsorSpreadPhase — volgende vertoning na een uitgelopen clip", () => {
+  it("start de vertoning die het rooster na deze plant, ook als haar startvenster al voorbij is", () => {
+    // A om 10 s, B (3 s) om 20 s, C om 23 s. A liep uit tot 24 s: het scherm zit al in het
+    // startvenster van C. B hoort er nog te komen, en de roosterklok gaat terug naar haar slot.
+    const a = { ...sponsor(60, [10]), id: "a" } as Sponsor;
+    const b = { ...sponsor(60, [3]), id: "b" } as Sponsor;
+    const c = { ...sponsor(60, [10]), id: "c" } as Sponsor;
+    const map: (string | null)[] = Array(60).fill(null);
+    for (const [id, at, len] of [["a", 10, 3], ["b", 20, 3], ["c", 23, 3]] as const) {
+      for (let i = 0; i < len; i++) map[at + i] = id;
+    }
+    const hangRef: SponsorPhaseHangRef = {
+      current: { sponsorId: "a", untilMs: 10_000, startedAtMs: 0, startedAtSlotIdx: 10, plannedAtSec: 10, lastSeenAtMs: 10_000 },
+    };
+    const clock = { adjustedT: 24 };
+    const view = resolveSponsorSpreadPhase(
+      { phase: "sponsor", sponsorId: "c" },
+      [a, b, c],
+      "prematch",
+      undefined,
+      14_000,
+      hangRef,
+      { slotMap: map, slotT: 24, scheduleClock: clock },
+    );
+    expect(view.phase).toBe("sponsor");
+    expect(view.sponsorFilterId).toBe("b");
+    expect(clock.adjustedT).toBe(20);
+    expect(hangRef.current?.plannedAtSec).toBe(20);
   });
 });
 
@@ -458,10 +509,28 @@ describe("catchUpSponsorSchedule — achterstand inhalen met scorebordtijd", () 
   map[102] = "sp";
   const base = { frozen: false, hang: null, nowMs: 0, slotMap: map, maxT: 200 };
 
-  it("springt door de scorebordpauze tot 5 s voor de volgende vertoning", () => {
+  it("springt door de scorebordpauze en laat minstens 15 s scorebord staan", () => {
     const clock = { adjustedT: 40 };
-    expect(catchUpSponsorSchedule({ ...base, clock, rawT: 130 })).toBe(95);
-    expect(clock.adjustedT).toBe(95);
+    expect(catchUpSponsorSchedule({ ...base, clock, rawT: 80 })).toBe(80);
+    expect(clock.adjustedT).toBe(80);
+    // Precies 15 s over: die pauze blijft.
+    expect(catchUpSponsorSchedule({ ...base, clock: { adjustedT: 40 }, rawT: 85 })).toBe(85);
+  });
+
+  it("slaat de pauze helemaal over als er na inhalen minder dan 15 s scorebord zou overblijven", () => {
+    // 10 s scorebord zou een flits zijn: de volgende vertoning start meteen.
+    expect(catchUpSponsorSchedule({ ...base, clock: { adjustedT: 40 }, rawT: 90 })).toBe(100);
+    // Ver achter: nooit voorbij de volgende vertoning.
+    const clock = { adjustedT: 40 };
+    expect(catchUpSponsorSchedule({ ...base, clock, rawT: 130 })).toBe(100);
+    expect(clock.adjustedT).toBe(100);
+  });
+
+  it("beslist al op de tick waarop de clip eindigt, zodat er geen scorebord tussen staat", () => {
+    const expired = { sponsorId: "sp", untilMs: 1_000, startedAtMs: 0 };
+    expect(
+      catchUpSponsorSchedule({ ...base, clock: { adjustedT: 40 }, rawT: 90, hang: expired, nowMs: 1_000 }),
+    ).toBe(100);
   });
 
   it("loopt nooit vóór op de klok", () => {
@@ -478,7 +547,8 @@ describe("catchUpSponsorSchedule — achterstand inhalen met scorebordtijd", () 
 
   it("slaat geen vertoning over die net begint", () => {
     expect(catchUpSponsorSchedule({ ...base, clock: { adjustedT: 100.4 }, rawT: 190 })).toBe(100.4);
-    expect(catchUpSponsorSchedule({ ...base, clock: { adjustedT: 97 }, rawT: 190 })).toBe(97);
+    // 3 s voor de vertoning: ze start meteen, op haar eigen slot, niet erna.
+    expect(catchUpSponsorSchedule({ ...base, clock: { adjustedT: 97 }, rawT: 190 })).toBe(100);
   });
 
   it("loopt na de laatste vertoning door tot het einde van de tijdlijn", () => {

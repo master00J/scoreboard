@@ -648,14 +648,9 @@ function groupRoundsIntoBlocks<T extends { sec: number }>(
 }
 
 /**
- * Kortste scorebord dat nog als rust leesbaar is. Een clip die binnen deze tijd gepland staat,
- * start meteen na de vorige (typisch 1 s afrondingsverschil na elke clip).
- */
-export const MIN_VISIBLE_SCOREBOARD_SEC = 5;
-
-/**
- * Kortste scorebordpauze tussen twee sponsorblokken in het rooster. Korter oogt als een flits
- * tussen clips; dan spelen de clips liever aaneen als één blok.
+ * Kortste scorebordpauze tussen twee clips, in elke fase. Korter oogt als een flits: het rooster
+ * plant clips dan aaneen als één blok, na een clip start de volgende meteen als ze binnen deze
+ * tijd gepland staat, en inhalen na een onderbreking laat minstens zoveel scorebord staan.
  */
 export const MIN_SCOREBOARD_BETWEEN_BLOCKS_SEC = 15;
 
@@ -696,8 +691,9 @@ export function halfWindowElapsedOpenEnded(
  * spelen: het rooster loopt dan achter op de klok. Zonder inhalen schuift alles op en vallen
  * de laatste vertoningen van de fase weg, zodat een sponsor minder krijgt dan hij boekte.
  * Daarom springt het rooster, zolang het achterloopt en er geen clip speelt, door de
- * scorebordpauze heen tot kort voor de volgende vertoning. Er blijft altijd
- * `MIN_VISIBLE_SCOREBOARD_SEC` scorebord staan en het rooster loopt nooit vóór op de klok.
+ * scorebordpauze heen. Er blijft minstens `MIN_SCOREBOARD_BETWEEN_BLOCKS_SEC` scorebord staan,
+ * of helemaal niets: een kortere pauze tussen twee clips oogt als een flits. Het rooster loopt
+ * hooguit die paar seconden vóór op de klok.
  *
  * Geeft de roostertijd terug die deze tick geldt.
  */
@@ -715,16 +711,30 @@ export function catchUpSponsorSchedule(opts: {
 }): number {
   const t = opts.clock.adjustedT;
   if (opts.frozen || opts.slotMap.length === 0) return t;
-  /** Zolang een vertoning loopt (of net afloopt en de volgende aansluit) niets overslaan. */
-  if (opts.hang) return t;
+  /**
+   * Zolang een vertoning loopt niets overslaan. Is haar duur net om, dan wel: zo beslist het
+   * inhalen al op de tick waarop de clip eindigt, en staat er geen scorebord tussen.
+   */
+  if (opts.hang && opts.nowMs < opts.hang.untilMs) return t;
   const liveT = Math.min(opts.rawT, opts.maxT);
   if (liveT - t <= 0) return t;
   const here = Math.min(opts.slotMap.length - 1, Math.max(0, Math.floor(t)));
   if (opts.slotMap[here] != null) return t;
   const next = nextSponsorTriggerFrom(opts.slotMap, t);
-  const target = next ? next.atSec - MIN_VISIBLE_SCOREBOARD_SEC : opts.maxT;
-  const caughtUp = Math.min(liveT, target);
-  if (caughtUp > t) opts.clock.adjustedT = caughtUp;
+  if (!next) {
+    const caughtUp = Math.min(liveT, opts.maxT);
+    if (caughtUp > t) opts.clock.adjustedT = caughtUp;
+    return opts.clock.adjustedT;
+  }
+  /**
+   * Na volledig inhalen blijft er nog `next.atSec - caughtUp` scorebord over. Is dat korter dan
+   * `MIN_SCOREBOARD_BETWEEN_BLOCKS_SEC`, dan oogt het als een flits: sla de pauze dan helemaal
+   * over en start de volgende vertoning meteen. Het rooster loopt dan hooguit die paar seconden
+   * vóór op de klok; de pauze daarna is daardoor iets langer.
+   */
+  const caughtUp = Math.min(liveT, next.atSec);
+  const target = next.atSec - caughtUp < MIN_SCOREBOARD_BETWEEN_BLOCKS_SEC ? next.atSec : caughtUp;
+  if (target > t) opts.clock.adjustedT = target;
   return opts.clock.adjustedT;
 }
 
@@ -735,15 +745,43 @@ function beginSponsorSpreadHang(
   nowMs: number,
   slotIdx: number | undefined,
   appearanceIndex: number | null,
+  plannedAtSec: number | undefined = slotIdx,
 ): void {
   hangRef.current = {
     sponsorId,
     untilMs: nowMs + holdSec * 1000,
     startedAtMs: nowMs,
     startedAtSlotIdx: slotIdx,
+    plannedAtSec,
     lastSeenAtMs: nowMs,
     appearanceIndex,
   };
+}
+
+/**
+ * De eerstvolgende geplande vertoning die ná `afterSec` start, in roostervolgorde. Zo volgt na
+ * een clip altijd de vertoning die het rooster erna plant, ook als die clip wat uitliep en het
+ * startvenster van de volgende al voorbij is.
+ */
+export function nextSponsorAppearanceAfter(
+  map: (string | null)[],
+  afterSec: number,
+): { id: string; atSec: number } | null {
+  const starts = appearanceStarts.get(map);
+  if (starts) {
+    let best: { id: string; atSec: number } | null = null;
+    for (const [id, list] of starts) {
+      for (const atSec of list) {
+        if (atSec > afterSec && (!best || atSec < best.atSec)) best = { id, atSec };
+      }
+    }
+    return best;
+  }
+  for (let i = Math.max(0, Math.floor(afterSec) + 1); i < map.length; i++) {
+    const id = map[i];
+    if (id != null && map[i - 1] !== id) return { id, atSec: i };
+  }
+  return null;
 }
 
 /**
@@ -785,6 +823,11 @@ export type SponsorPhaseHangRef = {
     startedAtMs: number;
     /** Slot-index op de slotmap waar deze hang oorspronkelijk gestart is (voor pauze-detectie). */
     startedAtSlotIdx?: number;
+    /**
+     * Geplande start van deze vertoning in het rooster. Startte ze te laat, dan ligt dit vóór
+     * `startedAtSlotIdx`; de volgende vertoning is de eerste geplande start hierna.
+     */
+    plannedAtSec?: number;
     /** Laatste tick-tijd waarop deze hang is geëvalueerd (voor interrupt-vriesklok). */
     lastSeenAtMs?: number;
     /** De hoeveelste vertoning van deze sponsor dit is; bepaalt welke clip er speelt. */
@@ -793,9 +836,6 @@ export type SponsorPhaseHangRef = {
     overrunSeenAtMs?: number;
   } | null;
 };
-
-/** Hoe ver het startvenster van een vertoning voorbij mag zijn om haar toch nog te starten. */
-const LATE_SPONSOR_TRIGGER_TOLERANCE_SEC = 2;
 
 export type ResolveSponsorSpreadOptions = {
   /** Slotmap + huidige tijd `t` (zelfde eenheid als `lookupSponsorAtSecond`): cap hang per segment. */
@@ -826,6 +866,11 @@ export type ResolveSponsorSpreadOptions = {
   liveClipSponsorId?: string | null;
   /** Optionele scorebordperiode na een sponsorclip; standaard uit, blokplanning bepaalt de pauzes. */
   minScoreboardMsAfterHang?: number;
+  /**
+   * Vertoningen van deze sponsor vallen weg (bv. budget al bereikt). Na een clip slaat het
+   * rooster ze over en start de volgende meteen, zodat hun slot geen scorebordflits wordt.
+   */
+  skipAppearance?: (sponsorId: string) => boolean;
 };
 
 /**
@@ -912,9 +957,13 @@ export function resolveSponsorSpreadPhase(
   }
 
   /**
-   * Hang net verlopen. Stond er een verplichte scorebord-tick tussen elke clip, dan
-   * zag het publiek ~1 s bord — dat oogt als een flits. Start de volgende clip meteen
-   * als die nu (of binnen `MIN_VISIBLE_SCOREBOARD_SEC`) gepland is.
+   * Hang net verlopen: tussen twee clips staat het scorebord er niet, of minstens
+   * `MIN_SCOREBOARD_BETWEEN_BLOCKS_SEC`. Een kortere pauze oogt als een flits.
+   *
+   * De volgende clip is de vertoning die het rooster na deze plant. Start die binnen die tijd
+   * (of had ze al moeten starten, omdat deze clip uitliep), dan start ze meteen. Was ze te
+   * laat, dan gaat de roosterklok terug naar haar slot, zodat de rest van het blok aansluit en
+   * geen sponsor zijn beurt verliest.
    *
    * Zelfde slot-index + dezelfde sponsor: de klok is niet verder getikt, dus geen
    * nieuwe hang (anders herhaalt dezelfde vertoning zich).
@@ -927,31 +976,32 @@ export function resolveSponsorSpreadPhase(
       expired.startedAtSlotIdx === slotIdx &&
       raw.sponsorId === expired.sponsorId;
     if (!frozenSameSlot) {
-      let nextId: string | null = raw.phase === "sponsor" ? raw.sponsorId : null;
+      let nextId: string | null = null;
       let nextSlotT = options?.slotT;
-      if (!nextId && options?.slotMap && options.slotT !== undefined) {
-        const upcoming = nextSponsorTriggerFrom(options.slotMap, options.slotT);
-        if (upcoming && upcoming.atSec - options.slotT < MIN_VISIBLE_SCOREBOARD_SEC) {
-          nextId = upcoming.id;
-          nextSlotT = upcoming.atSec;
-        } else {
-          /**
-           * Liep de vorige clip uit, dan kan het startvenster van de volgende sponsor net
-           * voorbij zijn. Die vertoning hoort er nog te komen: start haar nu en zet de
-           * roosterklok terug naar haar slot, zodat de rest van de ronde aansluit.
-           */
-          const late = nextSponsorTriggerFrom(
-            options.slotMap,
-            Math.max(0, options.slotT - LATE_SPONSOR_TRIGGER_TOLERANCE_SEC),
-          );
-          if (late && late.atSec < options.slotT && late.id !== expired.sponsorId) {
-            nextId = late.id;
-            nextSlotT = late.atSec;
-            if (options.scheduleClock) {
-              options.scheduleClock.adjustedT = Math.min(options.scheduleClock.adjustedT, late.atSec);
+      const after = expired.plannedAtSec ?? expired.startedAtSlotIdx;
+      let successor =
+        options?.slotMap && after !== undefined ? nextSponsorAppearanceAfter(options.slotMap, after) : null;
+      /** Vertoningen die wegvallen overslaan: hun tijd wordt geen scorebord. */
+      let skipped = false;
+      for (let guard = 0; successor && options?.skipAppearance?.(successor.id) && guard < 200; guard++) {
+        skipped = true;
+        successor = nextSponsorAppearanceAfter(options.slotMap!, successor.atSec);
+      }
+      if (successor && options?.slotT !== undefined) {
+        if (successor.atSec - options.slotT < MIN_SCOREBOARD_BETWEEN_BLOCKS_SEC) {
+          nextId = successor.id;
+          nextSlotT = successor.atSec;
+          if (options.scheduleClock) {
+            if (successor.atSec < options.slotT) {
+              options.scheduleClock.adjustedT = Math.min(options.scheduleClock.adjustedT, successor.atSec);
+            } else if (skipped) {
+              /** De overgeslagen vertoning neemt geen roostertijd meer in. */
+              options.scheduleClock.adjustedT = Math.max(options.scheduleClock.adjustedT, successor.atSec);
             }
           }
         }
+      } else if (!skipped && raw.phase === "sponsor") {
+        nextId = raw.sponsorId;
       }
       if (nextId) {
         const holdSec = holdSecondsCappedBySlotRun(
@@ -963,7 +1013,7 @@ export function resolveSponsorSpreadPhase(
           nextSlotT,
         );
         const appearanceIndex = scheduledAppearanceIndex(options?.slotMap, nextId, nextSlotT);
-        beginSponsorSpreadHang(hangRef, nextId, holdSec, nowMs, slotIdx, appearanceIndex);
+        beginSponsorSpreadHang(hangRef, nextId, holdSec, nowMs, slotIdx, appearanceIndex, nextSlotT);
         return spreadPhaseView("sponsor", nextId, nowMs, appearanceIndex);
       }
     }

@@ -91,6 +91,7 @@ import { sponsorWithCatchUp } from "@/lib/sponsor-guarantee";
 import { cueHasClockWindow, cueWindowLengthSec, sponsorPlayWallElapsedSec } from "@/lib/scheduled-media-cue";
 import {
   finalizeSponsorDistPhase,
+  sponsorSpreadBudgetReached,
   idleMayPlayPrematchSponsors,
   pickSponsorPlaylist,
   sectionForStatus,
@@ -1175,6 +1176,7 @@ export default function DisplayPage({ embedInControl = false }: { embedInControl
         liveClipSponsorId: match
           ? rotationLiveClipSponsorId(match, section, sponsorLedger, now)
           : null,
+        skipAppearance: sponsorSpreadBudgetReached(match, section, football ? match.status : sponsorWindow.mediaStatus, sponsorLedger, sponsorSlotMapMatch, t, sponsors, sponsorRepeatBudgetCycles, now, rotationBudgetSeconds ?? undefined),
       });
       return finalizeSponsorDistPhase(
         match,
@@ -1229,6 +1231,7 @@ export default function DisplayPage({ embedInControl = false }: { embedInControl
         liveClipSponsorId: match
           ? rotationLiveClipSponsorId(match, "halftime", sponsorLedger, now)
           : null,
+        skipAppearance: sponsorSpreadBudgetReached(match, "halftime", undefined, sponsorLedger, sponsorSlotMapHalftime, t, sponsors, sponsorRepeatBudgetCycles, now, rotationBudgetSeconds ?? undefined),
       });
       return finalizeSponsorDistPhase(
         match,
@@ -1324,6 +1327,9 @@ export default function DisplayPage({ embedInControl = false }: { embedInControl
       liveClipSponsorId: match
         ? rotationLiveClipSponsorId(match, "prematch", sponsorLedger, now)
         : null,
+      skipAppearance: match
+          ? sponsorSpreadBudgetReached(match, "prematch", undefined, sponsorLedger, sponsorSlotMapPrematch, t, sponsors, sponsorRepeatBudgetCycles, now, rotationBudgetSeconds ?? undefined)
+          : undefined,
     });
     /**
      * Zelfde ledger-regel als helft/rust: de telemetry mag een lopende clip **bevestigen**,
@@ -1404,6 +1410,7 @@ export default function DisplayPage({ embedInControl = false }: { embedInControl
       liveClipSponsorId: match
         ? rotationLiveClipSponsorId(match, "postmatch", sponsorLedger, now)
         : null,
+      skipAppearance: sponsorSpreadBudgetReached(match, "postmatch", undefined, sponsorLedger, sponsorSlotMapPostmatch, t, sponsors, sponsorRepeatBudgetCycles, now, rotationBudgetSeconds ?? undefined),
     });
     return finalizeSponsorDistPhase(
       match,

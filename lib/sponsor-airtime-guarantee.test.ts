@@ -13,6 +13,7 @@ import {
 import {
   finalizeSponsorDistPhase,
   scheduledSlotRearms,
+  sponsorSpreadBudgetReached,
   type ScheduledSlotIdentity,
 } from "./sponsor-display-helpers";
 import { createSponsorScheduleClock, sponsorScheduleTime } from "./sponsor-schedule-clock";
@@ -92,6 +93,14 @@ function simulateHalf(opts: { interruptions: Interruption[]; endSec: number }) {
   };
   const fullShowings: Record<string, number> = {};
   const cutShort: string[] = [];
+  /**
+   * Hoe lang het scorebord telkens stond vóór een sponsorclip, na eerder beeld (clip of
+   * onderbreking), in ms. Een goal die midden in een pauze valt, kan niemand voorzien: die telt
+   * niet als einde van een pauze.
+   */
+  const scoreboardGapsMs: { atSec: number; ms: number }[] = [];
+  let scoreboardSinceMs: number | null = null;
+  let mediaSeen = false;
   const order: string[] = [];
 
   type Clip = { sponsorId: string; startMs: number; durSec: number; restartPending: boolean };
@@ -140,6 +149,7 @@ function simulateHalf(opts: { interruptions: Interruption[]; endSec: number }) {
       restartsClip: interrupted,
       scheduleClock: clockRef.current,
       liveClipSponsorId: ledgerActiveClipStillLiveForMatchSegment(MATCH, SECTION, ledger, ms)?.sponsorId ?? null,
+      skipAppearance: sponsorSpreadBudgetReached(MATCH, SECTION, STATUS, ledger, slotMap, t, sponsors, false, ms),
     });
     const view = finalizeSponsorDistPhase(
       MATCH,
@@ -162,6 +172,18 @@ function simulateHalf(opts: { interruptions: Interruption[]; endSec: number }) {
     const nextSlot = { sponsorId: filter, appearanceKey: key };
     if (scheduledSlotRearms(player.slot, nextSlot)) player.completed = null;
     player.slot = nextSlot;
+
+    // Het scorebord tussen eerder beeld (clip of onderbreking) en de volgende sponsorclip.
+    const onScreen = interrupted || view.phase === "sponsor";
+    if (onScreen) {
+      if (!interrupted && mediaSeen && scoreboardSinceMs !== null) {
+        scoreboardGapsMs.push({ atSec: scoreboardSinceMs / 1000, ms: ms - scoreboardSinceMs });
+      }
+      mediaSeen = true;
+      scoreboardSinceMs = null;
+    } else if (scoreboardSinceMs === null) {
+      scoreboardSinceMs = ms;
+    }
 
     if (interrupted) {
       // Het beeld is vervangen: het getoonde deel wordt geboekt, de clip start straks opnieuw.
@@ -212,7 +234,7 @@ function simulateHalf(opts: { interruptions: Interruption[]; endSec: number }) {
     shown: Math.round(ledger.bySponsorSec[s.id] ?? 0),
     full: fullShowings[s.id] ?? 0,
   }));
-  return { perSponsor, cutShort, order, slotMap };
+  return { perSponsor, cutShort, order, slotMap, scoreboardGapsMs };
 }
 
 function plannedOrder(slotMap: (string | null)[]): string[] {
@@ -222,6 +244,15 @@ function plannedOrder(slotMap: (string | null)[]): string[] {
     if (id != null && (i === 0 || slotMap[i - 1] !== id)) out.push(id);
   }
   return out;
+}
+
+/**
+ * Tussen twee keer beeld staat het scorebord er niet, of minstens 15 s. Een kortere pauze oogt
+ * op het stadionscherm als een flits.
+ */
+function expectNoScoreboardFlash(result: ReturnType<typeof simulateHalf>) {
+  const flashes = result.scoreboardGapsMs.filter((gap) => gap.ms > 0 && gap.ms < 15_000 - 250);
+  expect(flashes, "scorebordflitsen tussen twee clips").toEqual([]);
 }
 
 function expectEveryoneGetsTheirBudget(result: ReturnType<typeof simulateHalf>) {
@@ -258,6 +289,7 @@ describe("sponsor krijgt minstens zijn geboekte schermtijd", { timeout: 120_000 
   it("zonder onderbrekingen: iedereen zijn budget, in roostervolgorde, geen clip afgekapt", () => {
     const result = simulateHalf({ interruptions: [], endSec: H + 5 });
     expectEveryoneGetsTheirBudget(result);
+    expectNoScoreboardFlash(result);
     expectPlannedOrder(result);
     // Een clip die over het budget gaat speelt helemaal uit: Plenty boekt 20 s en krijgt 25 s.
     expect(result.perSponsor.find((s) => s.id === "plenty")).toMatchObject({ shown: 25, full: 1 });
@@ -276,6 +308,7 @@ describe("sponsor krijgt minstens zijn geboekte schermtijd", { timeout: 120_000 
       endSec: H + 5,
     });
     expectEveryoneGetsTheirBudget(result);
+    expectNoScoreboardFlash(result);
     // Niemand valt weg: elke geplande vertoning is er, in dezelfde volgorde.
     expectPlannedOrder(result);
   });
@@ -292,6 +325,7 @@ describe("sponsor krijgt minstens zijn geboekte schermtijd", { timeout: 120_000 
       endSec: H,
     });
     expectEveryoneGetsTheirBudget(result);
+    expectNoScoreboardFlash(result);
     expectPlannedOrder(result);
   });
 
@@ -306,6 +340,7 @@ describe("sponsor krijgt minstens zijn geboekte schermtijd", { timeout: 120_000 
       endSec: H + 5,
     });
     expectEveryoneGetsTheirBudget(result);
+    expectNoScoreboardFlash(result);
     expectPlannedOrder(result);
   });
 
@@ -315,6 +350,7 @@ describe("sponsor krijgt minstens zijn geboekte schermtijd", { timeout: 120_000 
       endSec: H + 90,
     });
     expectEveryoneGetsTheirBudget(result);
+    expectNoScoreboardFlash(result);
   });
 
   it("blijft overeind bij willekeurige onderbrekingen", () => {
@@ -334,6 +370,8 @@ describe("sponsor krijgt minstens zijn geboekte schermtijd", { timeout: 120_000 
       }
       const result = simulateHalf({ interruptions, endSec: H + 60 });
       expectEveryoneGetsTheirBudget(result);
+      expectNoScoreboardFlash(result);
+    expectNoScoreboardFlash(result);
     }
   });
 });

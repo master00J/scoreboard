@@ -101,6 +101,41 @@ export function finalizeSponsorDistPhase(
   return capped;
 }
 
+/**
+ * Zit deze sponsor in deze fase al op zijn budget? Dan valt zijn vertoning weg, met dezelfde
+ * regel als `finalizeSponsorDistPhase`. Het rooster slaat zo'n vertoning over en speelt de
+ * volgende meteen, in plaats van haar slot als scorebord te tonen.
+ */
+export function sponsorSpreadBudgetReached(
+  match: { id: string; status?: string },
+  section: SponsorSection,
+  matchStatus: string | undefined,
+  sponsorLedger: SponsorLedgerPayload | null,
+  slotMap: (string | null)[],
+  slotT: number,
+  sponsors: Sponsor[],
+  cycleBudgetForever: boolean,
+  nowMs: number,
+  budgetOf?: SponsorBudgetResolver,
+): (sponsorId: string) => boolean {
+  if (cycleBudgetForever) return () => false;
+  const capOpts = {
+    cycleBudgetForever,
+    sponsors,
+    section,
+    matchStatus,
+    slotMap,
+    slotT,
+    sponsorLedger,
+    ledgerMatchesSegment: sponsorLedgerMatchesSegment(match, section, sponsorLedger),
+    nowMs,
+    budgetOf,
+  };
+  return (sponsorId) =>
+    applySponsorBudgetCapToSpreadPhase({ phase: "sponsor", sponsorFilterId: sponsorId }, capOpts).phase ===
+    "scoreboard";
+}
+
 export type ScheduledSlotIdentity = {
   sponsorId: string | null;
   /** Startmoment van de ingeroosterde vertoning; null als het rooster er geen aanwijst. */
