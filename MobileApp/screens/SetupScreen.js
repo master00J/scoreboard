@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
-import { Button, Card, Chip, ConfirmButton, EmptyState, Field, Sheet, sharedStyles as s } from '../components/ui';
+import { Button, Card, Chip, ConfirmButton, EmptyState, Field, IconButton, ScreenHead, Segments, Sheet, SwitchRow, sharedStyles as s } from '../components/ui';
 import { createBridgeApi } from '../lib/bridgeApi';
 import { useI18n } from '../lib/i18n';
 import { sportProfile } from '../lib/match-state';
@@ -62,6 +62,7 @@ export function SetupScreen({ canCall, canMutate, isCloud, baseUrl, sessionToken
   const copy = useRef(t); copy.current = t;
   const status = useRef(onStatus); status.current = onStatus;
   const operation = useRef({ id: 0, controller: null, locked: false });
+  const [part, setPart] = useState('matches');
   const [teams, setTeams] = useState([]);
   const [settings, setSettings] = useState(null);
   const [matches, setMatches] = useState([]);
@@ -180,55 +181,58 @@ export function SetupScreen({ canCall, canMutate, isCloud, baseUrl, sessionToken
   if (!canCall) return <EmptyState title={t('setup.connectTitle')} message={t('setup.connectMessage')}/>;
   const sheetTitle = sheet ? t('setup.' + (sheet.kind === 'team' ? sheet.entity ? 'editTeam' : 'addTeam' : sheet.kind === 'player' ? sheet.entity ? 'editPlayer' : 'addPlayer' : sheet.entity ? 'editMatch' : 'addMatch')) : '';
   return <>
-    <Card title={t('setup.title')} subtitle={t('setup.subtitle')}>
-      <Button label={t('setup.refresh')} variant="secondary" onPress={reload} loading={busy}/>
-      {!canMutate && <Text style={s.muted}>{t('setup.viewer')}</Text>}
-      {loadError && <Text accessibilityLiveRegion="polite" style={{ color: colors.danger }}>{t('setup.loadError')}</Text>}
+    <ScreenHead title={t('setup.title')}><IconButton icon="refresh" label={t('setup.refresh')} onPress={reload} loading={busy}/></ScreenHead>
+    {!canMutate && <Text style={s.muted}>{t('setup.viewer')}</Text>}
+    {loadError && <Text accessibilityLiveRegion="polite" style={{ color: colors.danger }}>{t('setup.loadError')}</Text>}
+    <Segments value={part} onChange={setPart} items={[{ id: 'matches', label: t('setup.tabMatches') }, { id: 'teams', label: t('setup.tabTeams') }, { id: 'options', label: t('setup.tabOptions') }]}/>
+    {part === 'matches' && <>
+    <Card title={t('setup.matches')}>
+      <Button icon="plus" label={t('setup.addMatch')} onPress={() => openEditor('match')} disabled={disabled || teams.length < 2}/>
+      {!matches.length && !busy && <Text style={s.muted}>{t('setup.noMatches')}</Text>}
+      {matches.map((match) => <View key={match.id} style={s.item}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><View style={{ flex: 1, gap: 3 }}>
+        <Text style={s.title}>{match.homeTeam?.name ?? '—'} – {match.awayTeam?.name ?? '—'}</Text>
+        <Text style={s.muted}>{t('setup.sport' + (SPORTS.includes(match.sport) ? match.sport : 'FOOTBALL'))} · {match.closedAt ? t('setup.closed') : match.kickoffAt && Number.isFinite(Date.parse(match.kickoffAt)) ? new Date(match.kickoffAt).toLocaleString(locale) : t('setup.noKickoff')}</Text>
+        </View>
+          <IconButton icon="pencil-outline" label={t('setup.edit')} disabled={disabled || !!match.closedAt} onPress={() => openEditor('match', match)}/>
+          <ConfirmButton icon="trash-can-outline" label={t('setup.remove')} title={t('setup.deleteMatch')} message={t('setup.deleteMatchMessage', { home: match.homeTeam?.name ?? '—', away: match.awayTeam?.name ?? '—' })} cancelLabel={t('setup.cancel')} disabled={disabled} onConfirm={() => mutate((api) => api.delete('/matches/' + encoded(match.id)))}/>
+        </View>
+      </View>)}
     </Card>
-    <Card title={t('setup.homeTitle')}>
-      <View style={s.row}>
-        <Chip label={t('setup.noHome')} selected={!settings?.homeTeamId} disabled={disabled || !settings} onPress={() => mutate((api) => api.patch('/settings', { homeTeamId: null }))}/>
-        {teams.map((team) => <Chip key={team.id} label={team.name} selected={settings?.homeTeamId === team.id} disabled={disabled || !settings} onPress={() => mutate((api) => api.patch('/settings', { homeTeamId: team.id }))}/>)}
-      </View>
-      {['Home', 'Away'].map((side) => {
-        const key = 'goalVisual' + side + 'Enabled';
-        return <View key={side} style={{ gap: 9 }}><Text style={s.text}>{t('setup.visual' + side)}</Text><View style={s.row}>
-          {[true, false].map((enabled) => <Chip key={String(enabled)} label={t('setup.' + (enabled ? 'on' : 'off'))} selected={settings != null && (settings[key] ?? (side === 'Home')) === enabled} disabled={disabled || !settings} onPress={() => mutate((api) => api.patch('/settings', { [key]: enabled }))}/>)}
-        </View></View>;
-      })}
-    </Card>
+    </>}
+    {part === 'teams' && <>
     <Card title={t('setup.teams')}>
-      <Button label={t('setup.addTeam')} onPress={() => openEditor('team')} disabled={disabled}/>
       {!teams.length && !busy && <Text style={s.muted}>{t('setup.noTeams')}</Text>}
       <View style={s.row}>{teams.map((team) => <Chip key={team.id} label={team.name + ' · ' + (team.players?.length ?? 0)} selected={selectedTeamId === team.id} onPress={() => setSelectedTeamId(team.id)} disabled={busy}/>)}</View>
       {selectedTeam && <View style={s.row}>
         <Button label={t('setup.editTeam')} variant="secondary" onPress={() => openEditor('team', selectedTeam)} disabled={disabled}/>
         <ConfirmButton label={t('setup.remove')} title={t('setup.deleteTeam')} message={t('setup.deleteTeamMessage', { name: selectedTeam.name })} cancelLabel={t('setup.cancel')} confirmLabel={t('setup.remove')} disabled={disabled} onConfirm={() => mutate((api) => api.delete('/teams/' + encoded(selectedTeam.id)))}/>
       </View>}
+      <Button icon="plus" variant="secondary" label={t('setup.addTeam')} onPress={() => openEditor('team')} disabled={disabled}/>
     </Card>
     {selectedTeam ? <Card title={t('setup.players', { name: selectedTeam.name })} subtitle={t('setup.playersCount', { count: selectedTeam.players?.length ?? 0 })}>
-      <Button label={t('setup.addPlayer')} onPress={() => openEditor('player')} disabled={disabled}/>
+      <Button icon="plus" label={t('setup.addPlayer')} onPress={() => openEditor('player')} disabled={disabled}/>
       {!selectedTeam.players?.length && <Text style={s.muted}>{t('setup.noPlayers')}</Text>}
-      {(selectedTeam.players ?? []).map((player) => <View key={player.id} style={s.item}>
-        <Text style={s.text}>{playerName(player)}</Text>
-        <View style={s.row}><Button label={t('setup.edit')} variant="secondary" disabled={disabled} onPress={() => openEditor('player', player)}/>
-          <ConfirmButton label={t('setup.remove')} title={t('setup.deletePlayer')} message={t('setup.deletePlayerMessage', { name: playerName(player) })} cancelLabel={t('setup.cancel')} disabled={disabled} onConfirm={() => mutate((api) => api.delete('/players/' + encoded(player.id)))}/>
+      {(selectedTeam.players ?? []).map((player) => <View key={player.id} style={[s.item, { paddingVertical: 6 }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={[s.text, { flex: 1 }]}>{playerName(player)}</Text>
+          <IconButton icon="pencil-outline" label={t('setup.edit') + ' · ' + playerName(player)} disabled={disabled} onPress={() => openEditor('player', player)}/>
+          <ConfirmButton icon="trash-can-outline" label={t('setup.remove')} title={t('setup.deletePlayer')} message={t('setup.deletePlayerMessage', { name: playerName(player) })} cancelLabel={t('setup.cancel')} disabled={disabled} onConfirm={() => mutate((api) => api.delete('/players/' + encoded(player.id)))}/>
         </View>
       </View>)}
       <Text style={s.muted}>{t('setup.photoHint')}</Text>
     </Card> : teams.length > 0 && <Text style={s.muted}>{t('setup.selectTeam')}</Text>}
-    <Card title={t('setup.matches')}>
-      <Button label={t('setup.addMatch')} onPress={() => openEditor('match')} disabled={disabled || teams.length < 2}/>
-      {!matches.length && !busy && <Text style={s.muted}>{t('setup.noMatches')}</Text>}
-      {matches.map((match) => <View key={match.id} style={s.item}>
-        <Text style={s.title}>{match.homeTeam?.name ?? '—'} – {match.awayTeam?.name ?? '—'}</Text>
-        <Text style={s.muted}>{t('setup.sport' + (SPORTS.includes(match.sport) ? match.sport : 'FOOTBALL'))} · {match.closedAt ? t('setup.closed') : match.kickoffAt && Number.isFinite(Date.parse(match.kickoffAt)) ? new Date(match.kickoffAt).toLocaleString(locale) : t('setup.noKickoff')}</Text>
-        <View style={s.row}>
-          <Button label={t('setup.edit')} variant="secondary" disabled={disabled || !!match.closedAt} onPress={() => openEditor('match', match)}/>
-          <ConfirmButton label={t('setup.remove')} title={t('setup.deleteMatch')} message={t('setup.deleteMatchMessage', { home: match.homeTeam?.name ?? '—', away: match.awayTeam?.name ?? '—' })} cancelLabel={t('setup.cancel')} disabled={disabled} onConfirm={() => mutate((api) => api.delete('/matches/' + encoded(match.id)))}/>
-        </View>
-      </View>)}
-    </Card>
+    </>}
+    {part === 'options' && <Card title={t('setup.homeTitle')}>
+      <View style={s.row}>
+        <Chip label={t('setup.noHome')} selected={!settings?.homeTeamId} disabled={disabled || !settings} onPress={() => mutate((api) => api.patch('/settings', { homeTeamId: null }))}/>
+        {teams.map((team) => <Chip key={team.id} label={team.name} selected={settings?.homeTeamId === team.id} disabled={disabled || !settings} onPress={() => mutate((api) => api.patch('/settings', { homeTeamId: team.id }))}/>)}
+      </View>
+      {['Home', 'Away'].map((side) => {
+        const key = 'goalVisual' + side + 'Enabled';
+        return <SwitchRow key={side} label={t('setup.visual' + side)} value={settings != null && (settings[key] ?? (side === 'Home'))} disabled={disabled || !settings}
+          onChange={(enabled) => mutate((api) => api.patch('/settings', { [key]: enabled }))}/>;
+      })}
+    </Card>}
     <Sheet visible={!!sheet} title={sheetTitle} closeLabel={t('setup.cancel')} onClose={() => !busy && setSheet(null)}>
       {sheet?.kind === 'team' && <>
         <Field label={t('setup.teamName')} value={draft.name ?? ''} onChangeText={(value) => updateDraft('name', value)} editable={!disabled} maxLength={100}/>

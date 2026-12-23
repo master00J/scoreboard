@@ -319,6 +319,8 @@ SPDX-licentie-identifiers waar bekend; vul ontbrekende velden aan bij upgrades.
 | `event-target-shim` | 5.0.1 | MIT |
 | `expo` | 54.0.34 | MIT |
 | `expo-camera` | 17.0.10 | MIT |
+| `expo-font` | 14.0.12 | MIT |
+| `expo-keep-awake` | 15.0.8 | MIT |
 | `expo-modules-autolinking` | 3.0.25 | MIT |
 | `expo-modules-core` | 3.0.30 | MIT |
 | `expo-secure-store` | 15.0.8 | MIT |
@@ -354,8 +356,6 @@ SPDX-licentie-identifiers waar bekend; vul ontbrekende velden aan bij upgrades.
 | `expo/expo-asset` | 12.0.13 | MIT |
 | `expo/expo-constants` | 18.0.13 | MIT |
 | `expo/expo-file-system` | 19.0.22 | MIT |
-| `expo/expo-font` | 14.0.11 | MIT |
-| `expo/expo-keep-awake` | 15.0.8 | MIT |
 | `expo/getenv` | 2.0.0 | MIT |
 | `expo/has-flag` | 3.0.0 | MIT |
 | `expo/log-symbols` | 2.2.0 | MIT |
