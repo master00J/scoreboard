@@ -1,6 +1,6 @@
 const rows = {
   'nav.match': ['Wedstrijd','Match','Match','Partita','Spiel'],
-  'nav.setup': ['Setup','Setup','Préparation','Setup','Vorbereitung'],
+  'nav.setup': ['Voorbereiden','Setup','Préparation','Setup','Vorbereitung'],
   'nav.media': ['Media','Media','Médias','Media','Medien'],
   'nav.display': ['Scherm','Display','Écran','Schermo','Bildschirm'],
   'nav.connection': ['Koppeling','Connect','Connexion','Connessione','Kopplung'],
@@ -21,6 +21,7 @@ const rows = {
   'connection.scan': ['Scan desktop-QR','Scan desktop QR','Scanner le QR du PC','Scansiona QR del PC','Desktop-QR scannen'],
   'connection.paste': ['Of plak de koppelcode','Or paste the pairing code','Ou collez le code de connexion','Oppure incolla il codice di associazione','Oder fügen Sie den Koppelcode ein'],
   'connection.useCode': ['Gebruik code','Use code','Utiliser le code','Usa il codice','Code verwenden'],
+  'connection.other': ['Andere pc koppelen','Connect another PC','Connecter un autre PC','Collega un altro PC','Anderen PC koppeln'],
   'connection.manual': ['Handmatig verbinden','Connect manually','Connexion manuelle','Connessione manuale','Manuell verbinden'],
   'connection.local': ['Lokaal netwerk','Local network','Réseau local','Rete locale','Lokales Netzwerk'],
   'connection.cloud': ['Via internet','Over the internet','Via Internet','Via Internet','Über das Internet'],
