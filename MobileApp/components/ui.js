@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../lib/theme';
 
 export function Button({ label, onPress, variant = 'primary', disabled, loading, style, accessibilityLabel }) {
@@ -28,13 +29,60 @@ export function Chip({ label, selected, onPress, disabled }) {
 export function EmptyState({ title, message, onAction, actionLabel }) {
   return <Card style={{ paddingVertical: 28 }}>{title && <Text accessibilityRole="header" style={s.title}>{title}</Text>}<Text style={s.muted}>{message}</Text>{onAction && <Button label={actionLabel} onPress={onAction}/>}</Card>;
 }
-export function Sheet({ visible, title, subtitle, onClose, closeLabel, children }) {
-  return <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-    <View style={s.backdrop}><View style={s.sheet} accessibilityViewIsModal>
+export function useKeyboardOpen() {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const shown = Keyboard.addListener('keyboardDidShow', () => setOpen(true));
+    const hidden = Keyboard.addListener('keyboardDidHide', () => setOpen(false));
+    return () => { shown.remove(); hidden.remove(); };
+  }, []);
+  return open;
+}
+const FieldScroll = createContext(null);
+/** ScrollView die een `RevealField` naar boven kan halen zodra het toetsenbord open is. */
+export function FieldScrollView({ scrollRef, typing, contentStyle, children, ...props }) {
+  const own = useRef(null), content = useRef(null);
+  const scroll = scrollRef || own;
+  const context = useMemo(() => ({
+    typing,
+    reveal: view => {
+      if (!view || !content.current) return;
+      view.measureLayout(content.current, (_x, y) => scroll.current?.scrollTo({ y: Math.max(0, y - 4), animated: true }), () => {});
+    },
+  }), [typing, scroll]);
+  return <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" {...props}><View ref={content} collapsable={false} style={contentStyle}>
+    <FieldScroll.Provider value={context}>{children}</FieldScroll.Provider></View></ScrollView>;
+}
+/**
+ * Veld met iets belangrijks eronder (zoekresultaten, de knop Opslaan): scrolt naar boven
+ * zodra het toetsenbord open is, zodat dat in het overblijvende stuk scherm staat.
+ */
+export function RevealField({ onFocus, onBlur, ...props }) {
+  const parent = useContext(FieldScroll);
+  const ref = useRef(null);
+  const [focused, setFocused] = useState(false);
+  const typing = parent?.typing, reveal = parent?.reveal;
+  useEffect(() => {
+    if (!focused || !typing || !reveal) return undefined;
+    const timer = setTimeout(() => reveal(ref.current), 80);
+    return () => clearTimeout(timer);
+  }, [focused, typing, reveal, props.value]);
+  return <View ref={ref} collapsable={false}><Field {...props} onFocus={event => { setFocused(true); onFocus?.(event); }} onBlur={event => { setFocused(false); onBlur?.(event); }}/></View>;
+}
+/**
+ * `footer`: knoppen die altijd zichtbaar blijven, ook boven een lange spelerslijst. Tijdens het typen
+ * maken ze plaats, anders vallen de zoekresultaten tussen het toetsenbord en de knoppen weg.
+ */
+export function Sheet({ visible, title, subtitle, onClose, closeLabel, footer, children }) {
+  const insets = useSafeAreaInsets();
+  const typing = useKeyboardOpen();
+  return <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}><View style={s.backdrop}><View style={[s.sheet, { paddingBottom: typing ? 12 : 22 + insets.bottom }]} accessibilityViewIsModal>
       <View style={s.sheetHead}><View style={{ flex: 1, gap: 5 }}><Text accessibilityRole="header" style={s.sheetTitle}>{title}</Text>{subtitle && <Text style={s.muted}>{subtitle}</Text>}</View>
         <Pressable accessibilityRole="button" accessibilityLabel={closeLabel} onPress={onClose} hitSlop={8} style={s.close}><Text style={{ color: colors.text, fontSize: 26 }}>×</Text></Pressable></View>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 16, paddingBottom: 24 }}>{children}</ScrollView>
-    </View></View>
+      <FieldScrollView typing={typing} style={{ flexShrink: 1 }} contentStyle={{ gap: 16, paddingBottom: footer ? 14 : 24 }}>{children}</FieldScrollView>
+      {footer && !typing && <View style={s.sheetFoot}>{footer}</View>}
+    </View></View></KeyboardAvoidingView>
   </Modal>;
 }
 export function ConfirmButton({ label, title, message, confirmLabel, cancelLabel, onConfirm, disabled, variant = 'danger', style }) {
@@ -78,5 +126,6 @@ const s = StyleSheet.create({
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#000000aa' },
   sheet: { backgroundColor: colors.panel, padding: 22, paddingBottom: 22, borderTopLeftRadius: 26, borderTopRightRadius: 26, maxHeight: '90%', width: '100%', maxWidth: 700, alignSelf: 'center' },
   sheetHead: { flexDirection: 'row', gap: 14, alignItems: 'center', paddingBottom: 22 }, sheetTitle: { color: colors.text, fontSize: 23, fontWeight: '700' },
+  sheetFoot: { gap: 10, paddingTop: 14, borderTopWidth: 1, borderTopColor: colors.line },
   close: { minWidth: 46, minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 23, backgroundColor: colors.panelRaised },
 });

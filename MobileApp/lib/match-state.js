@@ -272,12 +272,17 @@ export function clockSetSeconds(profile, match, displaySeconds) {
   return Math.max(0, Math.round(periodDurationSecFor(profile, match?.currentPeriod, match?.periodDurationSec) - requested));
 }
 
-/** "7:30", "07:30", "450" of "7" (minuten niet toegestaan zonder ":") → seconden; null bij ongeldige invoer. */
+/**
+ * Kloktijd → seconden; null bij ongeldige invoer. Een cijferklavier heeft geen ":", dus drie of meer
+ * cijfers zijn minuten + seconden ("4450" = 44:50, "730" = 7:30). Eén of twee cijfers zijn seconden.
+ */
 export function parseClockInput(text) {
   const value = String(text ?? "").trim();
   const clock = /^(\d{1,3}):([0-5]?\d)$/.exec(value);
   if (clock) return Number(clock[1]) * 60 + Number(clock[2]);
-  if (/^\d{1,5}$/.test(value)) return Number(value);
+  const digits = /^(\d{1,3})([0-5]\d)$/.exec(value);
+  if (digits) return Number(digits[1]) * 60 + Number(digits[2]);
+  if (/^\d{1,2}$/.test(value)) return Number(value);
   return null;
 }
 
@@ -285,6 +290,26 @@ export function readCloudState(payload) {
   if (!isRecord(payload) || payload.ok === false) return null;
   const state = "state" in payload ? payload.state : "displayState" in payload ? payload.displayState : payload;
   return isRecord(state) ? state : null;
+}
+
+/**
+ * Schermkeuze zoals op de desktop: "alleen scorebord" of "scorebord + sponsors" blijft gelden, ook
+ * nadat een goal, kaart of clip even op het scherm stond.
+ */
+export function displayModeCommand(mode, meta) {
+  const lasting = mode === "MATCH" || mode === "SPONSOR_ROTATION";
+  const fullMeta = lasting ? { persistSponsorPreference: true, ...meta } : meta;
+  return { type: "display:setMode", mode, ...(fullMeta ? { meta: fullMeta } : {}) };
+}
+
+/** Clips die de club zelf kiest; doelpunt- en introvideo's horen bij een speler of actie, zoals op de pc. */
+export function isLibraryMedia(item) {
+  return Boolean(item?.active) && !item.hideFromLibrary;
+}
+
+/** Terug na een spelerintro: met of zonder sponsors, zoals de club het scherm had staan. */
+export function liveDisplayMode(snapshot) {
+  return snapshot?.preferSponsorRotation === false ? "MATCH" : "SPONSOR_ROTATION";
 }
 
 export function extractMatchId(state) {

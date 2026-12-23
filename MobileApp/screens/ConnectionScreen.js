@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
-import { Linking, StyleSheet, Text, View } from 'react-native';
-import { Button, Card, Chip, ConfirmButton, Field, Sheet, sharedStyles as s } from '../components/ui';
+import { StyleSheet, Text, View } from 'react-native';
+import { Button, Card, Chip, ConfirmButton, RevealField, Sheet, sharedStyles as s } from '../components/ui';
 import { colors } from '../lib/theme';
 import { locales, useI18n } from '../lib/i18n';
 
@@ -45,21 +45,20 @@ export function ConnectionScreen({ controller:c, onConnected }) {
     </Card>}
     <Card>
       <Button label={t('connection.scan')} onPress={()=>{scanned.current=false;setScanner(true);}} disabled={c.authenticating}/>
-      <Button label={t('connection.settings')} variant="secondary" onPress={()=>Linking.openSettings().catch(()=>c.notify('connection.cameraDenied','warning'))}/>
-      <Field label={t('connection.paste')} placeholder="ACPAIR:…" value={code} onChangeText={setCode} autoCapitalize="none" autoCorrect={false} multiline/>
+      <RevealField label={t('connection.paste')} placeholder="ACPAIR:…" value={code} onChangeText={setCode} autoCapitalize="none" autoCorrect={false} multiline/>
       <Button label={t('connection.useCode')} variant="secondary" loading={c.authenticating} disabled={!code.trim()||c.authenticating} onPress={()=>apply(code)}/>
     </Card>
     <Button label={t('connection.manual')} variant="ghost" onPress={()=>setManual(value=>!value)}/>
     {manual && <Card>
       <View style={s.row}><Chip label={t('connection.local')} selected={!c.isCloud} onPress={()=>mode('local')} disabled={c.authenticating}/><Chip label={t('connection.cloud')} selected={c.isCloud} onPress={()=>mode('cloud')} disabled={c.authenticating}/></View>
       <Text style={s.muted}>{t(c.isCloud?'connection.cloudHint':'connection.localHint')}</Text>
-      <Field label={t(c.isCloud?'connection.cloudAddress':'connection.address')} value={cfg.baseUrl} onChangeText={baseUrl=>c.updateConfig({baseUrl})}
+      <RevealField label={t(c.isCloud?'connection.cloudAddress':'connection.address')} value={cfg.baseUrl} onChangeText={baseUrl=>c.updateConfig({baseUrl})}
         placeholder={c.isCloud?'https://arenacue.be':'http://192.168.1.10:17890'} autoCapitalize="none" autoCorrect={false} keyboardType="url" editable={!c.authenticating}/>
-      {c.isCloud?<Field label={t('connection.venue')} value={cfg.venueId} onChangeText={venueId=>c.updateConfig({venueId})} autoCapitalize="none" autoCorrect={false} editable={!c.authenticating}/>
-        :<Field label={t('connection.pairingCode')} value={cfg.pairingCode} onChangeText={pairingCode=>c.updateConfig({pairingCode})} keyboardType="number-pad" maxLength={12} editable={!c.authenticating}/>}
+      {c.isCloud?<RevealField label={t('connection.venue')} value={cfg.venueId} onChangeText={venueId=>c.updateConfig({venueId})} autoCapitalize="none" autoCorrect={false} editable={!c.authenticating}/>
+        :<RevealField label={t('connection.pairingCode')} value={cfg.pairingCode} onChangeText={pairingCode=>c.updateConfig({pairingCode})} keyboardType="number-pad" maxLength={12} editable={!c.authenticating}/>}
       <Text style={s.muted}>{t('connection.role')}</Text>
       <View style={s.row}>{['operator','viewer'].map(role=><Chip key={role} label={t(`common.${role}`)} selected={cfg.role===role} onPress={()=>c.updateConfig({role})} disabled={c.authenticating}/>)}</View>
-      {cfg.role==='operator' && (!c.isCloud||!cfg.cloudPairToken) && <Field label={t('connection.pin')} value={cfg.operatorPin} onChangeText={operatorPin=>c.updateConfig({operatorPin})} secureTextEntry keyboardType="number-pad" maxLength={12} editable={!c.authenticating}/>}
+      {cfg.role==='operator' && (!c.isCloud||!cfg.cloudPairToken) && <RevealField label={t('connection.pin')} value={cfg.operatorPin} onChangeText={operatorPin=>c.updateConfig({operatorPin})} secureTextEntry keyboardType="number-pad" maxLength={12} editable={!c.authenticating}/>}
       <Button label={t('connection.connect')} loading={c.authenticating} disabled={!cfg.baseUrl.trim()} onPress={async()=>{if(await c.authenticate())onConnected();}}/>
     </Card>}
     <Card title={t('common.language')}><View style={s.row}>{locales.map((value)=><Chip key={value} label={LANGUAGE_LABELS[value]} selected={locale===value} onPress={()=>setLocale(value)}/>)}</View></Card>

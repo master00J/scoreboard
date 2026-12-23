@@ -28,12 +28,12 @@
           "recordAudioAndroid": false
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      "./plugins/with-lan-http"
     ],
     "android": {
       "package": "be.arenacue.control",
       "versionCode": 9,
-      "usesCleartextTraffic": true,
       "permissions": [
         "INTERNET",
         "android.permission.CAMERA"
