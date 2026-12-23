@@ -35,6 +35,7 @@ const rows = {
   'connection.role': ['Toegang','Access','Accès','Accesso','Zugang'],
   'connection.connect': ['Verbind met desktop','Connect to desktop','Se connecter au PC','Collega al desktop','Mit Desktop verbinden'],
   'connection.disconnect': ['Verbinding verbreken','Disconnect','Déconnecter','Disconnetti','Verbindung trennen'],
+  'connection.privacy': ['Privacyverklaring','Privacy policy','Politique de confidentialité','Informativa sulla privacy','Datenschutzerklärung'],
   'connection.disconnectBody': ['De wedstrijd blijft draaien op de desktop. Je kunt dit toestel later opnieuw koppelen.','The match keeps running on the desktop. You can reconnect this device later.','Le match continue sur le PC. Vous pourrez reconnecter cet appareil plus tard.','La partita continua sul desktop. Puoi ricollegare questo dispositivo in seguito.','Das Spiel läuft auf dem Desktop weiter. Sie können dieses Gerät später erneut koppeln.'],
   'connection.ready': ['Koppelcode overgenomen. Verbinding maken…','Pairing code applied. Connecting…','Code repris. Connexion…','Codice applicato. Connessione…','Koppelcode übernommen. Verbindung wird hergestellt…'],
   'connection.reconnect': ['Opnieuw koppelen','Reconnect','Reconnecter','Ricollega','Erneut koppeln'],

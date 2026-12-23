@@ -1,9 +1,11 @@
 import { useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Linking, StyleSheet, Text, View } from 'react-native';
 import { Button, Card, Chip, ConfirmButton, Icon, RevealField, Sheet, sharedStyles as s } from '../components/ui';
 import { colors } from '../lib/theme';
 import { locales, useI18n } from '../lib/i18n';
 
+/** Google Play vraagt de privacyverklaring ook in de app zelf. */
+const PRIVACY_URL = 'https://arenacue.be/privacy';
 const LANGUAGE_LABELS = { nl: 'Nederlands', en: 'English', fr: 'Français', it: 'Italiano', de: 'Deutsch' };
 
 function ScannerPane({ onCode, onCancel }) {
@@ -67,6 +69,7 @@ export function ConnectionScreen({ controller:c, onConnected }) {
     </Card>}
     </>}
     <Card title={t('common.language')}><View style={s.row}>{locales.map((value)=><Chip key={value} label={LANGUAGE_LABELS[value]} selected={locale===value} onPress={()=>setLocale(value)}/>)}</View></Card>
+    <Button icon="shield-lock-outline" label={t('connection.privacy')} variant="ghost" onPress={()=>void Linking.openURL(PRIVACY_URL).catch(()=>c.onStatus(PRIVACY_URL))}/>
     <Sheet visible={scanner} title={t('connection.scan')} subtitle={t('connection.scanHint')} closeLabel={t('common.close')} onClose={()=>setScanner(false)}>
       {scanner && <ScannerPane onCancel={()=>setScanner(false)} onCode={(data)=>{
         if(scanned.current)return;scanned.current=true;setScanner(false);void apply(data);
