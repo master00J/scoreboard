@@ -77,7 +77,11 @@ export const DisplayVideo = forwardRef<HTMLVideoElement, DisplayVideoProps>(
           ctx = null;
         }
         if (!ctx) {
-          ctx = canvas.getContext("2d", { alpha: false, desynchronized: true });
+          /**
+           * Niet `desynchronized`: op Windows krijgt het canvas dan een eigen swapchain, los van de
+           * rest van het venster. De video kan zo achterlopen op het scorebord en de overgangen.
+           */
+          ctx = canvas.getContext("2d", { alpha: false });
         }
         if (!ctx) return;
         ctx.drawImage(video, 0, 0, w, h);

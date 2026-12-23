@@ -9,6 +9,7 @@ import {
 import { mediaAllowedForSponsorPhase } from "./sponsor-media-phases";
 import type { SponsorLedgerPayload } from "./sponsor-telemetry";
 import {
+  isManualClipSession,
   rotationLiveClipSponsorId,
   sponsorLedgerMatchesSegment,
 } from "./sponsor-telemetry";
@@ -179,6 +180,41 @@ export function hudRosterPhase(opts: {
     return "sponsor";
   }
   return "scoreboard";
+}
+
+/** Zo lang blijft het paneel bij een wissel op de laatst getoonde clip staan (volgende clip laadt). */
+export const HUD_HANDOVER_HOLD_MS = 2500;
+/** Verwacht het rooster een scorebordpauze, dan volgt het paneel sneller. */
+export const HUD_HANDOVER_SCOREBOARD_HOLD_MS = 1000;
+
+type HudLiveClip = NonNullable<SponsorLedgerPayload["activeClip"]>;
+
+/** De clip die het stadionscherm laatst bevestigde, en wanneer het paneel die nog zag spelen. */
+export type HudConfirmedClip = { clip: HudLiveClip; segmentKey: string; seenAtMs: number };
+
+/**
+ * De clip van de vorige vertoning die nog in beeld staat terwijl de volgende laadt, of null.
+ *
+ * Tussen twee clips meldt het stadionscherm even niets: het houdt het laatste beeld vast. Het
+ * paneel vulde dat gat met een eigen voorspelling, en die liep geregeld naast het scherm: er
+ * stond kort een andere sponsor in het paneel dan op het scherm, die daarna ook niet kwam.
+ * Daarom blijft de laatst bevestigde clip staan tot het scherm de volgende meldt.
+ *
+ * Niet tijdens een onderbreking, en niet voor een clip die de operator zelf startte.
+ */
+export function hudHandoverClip(opts: {
+  last: HudConfirmedClip | null;
+  segmentKey: string | null;
+  predictedPhase: "scoreboard" | "sponsor";
+  interrupted: boolean;
+  nowMs: number;
+}): HudLiveClip | null {
+  const { last } = opts;
+  if (!last || opts.interrupted || last.segmentKey !== opts.segmentKey) return null;
+  if (isManualClipSession(last.clip.clipSessionId)) return null;
+  const since = opts.nowMs - last.seenAtMs;
+  const holdMs = opts.predictedPhase === "sponsor" ? HUD_HANDOVER_HOLD_MS : HUD_HANDOVER_SCOREBOARD_HOLD_MS;
+  return since >= 0 && since < holdMs ? last.clip : null;
 }
 
 /** Eerste/tweede helft / verlenging: sponsor-slides naast scorebord; rust en voor/na: fullscreen. */
