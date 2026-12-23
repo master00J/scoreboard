@@ -65,7 +65,7 @@ export function FullTimeMode({ match }: { match: Match }) {
       }}
     >
       <div className="text-[120px] uppercase tracking-[0.3em] text-white/70 mb-12 font-bold">
-        {profile.hasSets ? "Match" : "Full-time"}
+        {t(profile.hasSets ? "scoreboard.matchEnd" : "scoreboard.fullTime")}
       </div>
       <div className="flex items-center gap-20">
         <div className="flex flex-col items-center gap-4">

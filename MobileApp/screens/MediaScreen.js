@@ -8,7 +8,7 @@ import { colors } from '../lib/theme';
 const BUDGETS = ['prematchSeconds', 'matchFirstHalfSeconds', 'halftimeSeconds', 'matchSecondHalfSeconds', 'postmatchSeconds'];
 const seconds = (value) => typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0;
 
-export function MediaScreen({ canCall, canMutate, isCloud, baseUrl, sessionToken, callBridge, sendCommand, onStatus }) {
+export function MediaScreen({ canCall, canMutate, role, isCloud, baseUrl, sessionToken, callBridge, sendCommand, onStatus }) {
   const { t } = useI18n();
   const copy = useRef(t); copy.current = t;
   const status = useRef(onStatus); status.current = onStatus;
@@ -114,7 +114,7 @@ export function MediaScreen({ canCall, canMutate, isCloud, baseUrl, sessionToken
   return <>
     <Card title={t('media.title')} subtitle={t('media.subtitle')}>
       <Button label={t('media.refresh')} variant="secondary" onPress={reload} loading={busy}/>
-      {!canMutate && <Text style={s.muted}>{t('media.viewer')}</Text>}
+      {role === 'viewer' && <Text style={s.muted}>{t('media.viewer')}</Text>}
       {loadError && <Text accessibilityLiveRegion="polite" style={{ color: colors.danger }}>{t('media.loadError')}</Text>}
     </Card>
     <Card title={t('media.sponsors', { count: data.sponsors.length })}>
