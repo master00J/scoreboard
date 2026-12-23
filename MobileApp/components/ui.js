@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { colors } from '../lib/theme';
@@ -32,9 +32,9 @@ export function Tile({ icon, label, onPress, disabled, selected, basis = '30%', 
     <Text style={[s.tileText, selected && { color: colors.accent }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{label}</Text></Pressable>;
 }
 /** Keuzebalk bovenaan een scherm: één onderdeel tegelijk in beeld in plaats van één lange lijst. */
-export function Segments({ items, value, onChange }) {
-  return <View style={s.segments} accessibilityRole="tablist">{items.map(item => <Pressable key={item.id} accessibilityRole="tab" accessibilityLabel={item.label} accessibilityState={{ selected: item.id === value }}
-    onPress={() => onChange(item.id)} style={[s.segment, item.id === value && s.segmentActive]}>
+export function Segments({ items, value, onChange, disabled }) {
+  return <View style={s.segments} accessibilityRole="tablist">{items.map(item => <Pressable key={item.id} accessibilityRole="tab" accessibilityLabel={item.label} accessibilityState={{ selected: item.id === value, disabled: !!disabled }}
+    disabled={disabled} onPress={() => onChange(item.id)} style={[s.segment, item.id === value && s.segmentActive, disabled && s.disabled]}>
     <Text style={[s.segmentText, item.id === value && { color: colors.text }]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.75}>{item.label}</Text></Pressable>)}</View>;
 }
 export function SwitchRow({ label, hint, value, onChange, disabled }) {
@@ -119,9 +119,10 @@ export function RevealField({ onFocus, onBlur, ...props }) {
  */
 export function Sheet({ visible, title, subtitle, onClose, closeLabel, footer, children }) {
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const typing = useKeyboardOpen();
   return <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
-    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}><View style={s.backdrop}><View style={[s.sheet, { paddingBottom: typing ? 12 : 22 + insets.bottom }]} accessibilityViewIsModal>
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}><View style={s.backdrop}><View style={[s.sheet, { paddingBottom: typing ? 12 : 22 + insets.bottom }, !typing && { maxHeight: Math.round(height * .9) }]} accessibilityViewIsModal>
       <View style={s.sheetHead}><View style={{ flex: 1, gap: 5 }}><Text accessibilityRole="header" style={s.sheetTitle}>{title}</Text>{subtitle && <Text style={s.muted}>{subtitle}</Text>}</View>
         <Pressable accessibilityRole="button" accessibilityLabel={closeLabel} onPress={onClose} hitSlop={8} style={s.close}><Icon name="close"/></Pressable></View>
       <FieldScrollView typing={typing} style={{ flexShrink: 1 }} contentStyle={{ gap: 16, paddingBottom: footer ? 14 : 24 }}>{children}</FieldScrollView>

@@ -4,7 +4,7 @@
   "private": true,
   "main": "index.js",
   "scripts": {
-    "test": "node --test tests/transport.test.js tests/match-state.test.js tests/session-store.test.js",
+    "test": "node --test tests/transport.test.js tests/match-state.test.js tests/session-store.test.js tests/match-tools.test.js",
     "start": "expo start",
     "android": "expo run:android",
     "ios": "expo run:ios",

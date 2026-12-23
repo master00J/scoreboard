@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Button, Card, Chip, ConfirmButton, EmptyState, Field, Icon, IconButton, PlayerGrid, RevealField, Segments, Sheet, Tile, sharedStyles as s } from '../components/ui';
+import { ShootoutCard, ShootoutStartSheet } from '../components/ShootoutCard';
+import { UndoSheet } from '../components/UndoSheet';
+import { parseShootout, shootoutStartCommands, sportSupportsShootout } from '../lib/shootout';
 import { colors } from '../lib/theme';
 import { useI18n } from '../lib/i18n';
 import {
@@ -165,14 +168,24 @@ export function MatchScreen({controller:c,onConnect,onDisplay}) {
   const breakButton=match&&{id:'pause',label:halves?t('status.HALF_TIME'):t('live.pause'),active:match.status==='HALF_TIME',onPress:()=>askPhase('HALF_TIME')};
   const allPlayers=useMemo(()=>[...onField,...players.filter(value=>!onField.includes(value))],[onField,players]);
   const displayMode=snapshot?.safeMode?t('display.safeMode'):DISPLAY_MODES.has(snapshot?.mode)?t(`display.mode${snapshot.mode}`):t('display.unknown');
+  // De cloud kent geen strafschoppen; daar blijft dit weg in plaats van een fout te geven.
+  const shootout=c.isCloud?null:parseShootout(match?.shootoutJson);
+  const canShootout=!c.isCloud&&!shootout&&sportSupportsShootout(profile.id);
+  const startShootout=async(firstSide,rounds)=>{
+    for(const step of shootoutStartCommands({status:match.status,displayMode:snapshot?.mode,firstSide,rounds}))if(!await c.sendCommand(step))break;
+    setSheet(null);
+  };
   const actions=[
-    ['sub','match.sub','swap-vertical'],
+    ['sub','live.sub','swap-vertical'],
     ...(profile.cards.length?[['card','match.card','cards']]:[]),
-    ...(profile.injuryTime?[['added','live.added','timer-plus-outline']]:[]),
+    ...(profile.injuryTime?[['added','live.addedShort','timer-plus-outline']]:[]),
     ...(profile.timer!=='none'?[['clock','live.clock','timer-cog-outline']]:[]),
     ['score','live.score','plus-minus-variant'],
     ['phase','live.phase','timeline-clock-outline'],
+    ...(canShootout?[profile.id==='HOCKEY'?['shootout','live.shootoutHockey','hockey-sticks']:['shootout','live.shootout','soccer']]:[]),
+    ...(Array.isArray(match?.events)?[['undo','live.undo','undo']]:[]),
   ];
+  const actionBasis=actions.length===4||actions.length>6?'22%':'30%';
   const periodButtons=match?[
     {id:'pre',label:t('live.prematch'),active:inPrematch,onPress:()=>askPhase('PREMATCH')},
     ...Array.from({length:regularPeriodCount(profile,match)},(_,index)=>index+1).map(value=>({id:`p${value}`,label:periodShort(value),active:periodLive&&period===value,onPress:()=>askPeriod(value)})).flatMap((item,index)=>halves&&index===0?[item,breakButton]:[item]),
@@ -218,6 +231,7 @@ export function MatchScreen({controller:c,onConnect,onDisplay}) {
           </View>)}</View>
         </View>
 
+        {shootout&&<ShootoutCard shootout={shootout} sport={profile.id} status={match.status} displayMode={snapshot?.mode} teamName={teamName} disabled={disabled} sendCommand={c.sendCommand}/>}
         {breakLeft>0&&<View style={[local.banner,local.breakBanner]}>
           <Text style={[local.bannerLabel,{color:colors.accent}]}>{t('live.breakRunning')}</Text>
           <LiveCountdown snapshot={snapshot} running={!!snapshot?.breakRunning} read={computeBreakSeconds} limitMs={c.clockLimitMs} style={[local.bannerClock,{color:colors.accent}]}/>
@@ -242,7 +256,7 @@ export function MatchScreen({controller:c,onConnect,onDisplay}) {
           <Text style={s.muted}>{t('live.shotHint')}</Text>
         </Card>}
 
-        <View style={local.actionGrid}>{actions.map(([id,key,icon])=><Tile key={id} icon={icon} label={t(key)} basis={actions.length===4?'22%':'30%'} disabled={!canOperate} onPress={()=>open(id)}/>)}</View>
+        <View style={local.actionGrid}>{actions.map(([id,key,icon])=><Tile key={id} icon={icon} label={t(key)} basis={actionBasis} disabled={!canOperate} onPress={()=>open(id)}/>)}</View>
 
         <Card style={local.periodCard}>
           <View style={local.periodGrid}>{periodButtons.map(item=><PeriodButton key={item.id} label={item.label} active={item.active} disabled={disabled||item.disabled} basis={halves?'30%':'22%'} onPress={item.onPress}/>)}</View>
@@ -354,6 +368,8 @@ export function MatchScreen({controller:c,onConnect,onDisplay}) {
       <PlayerPicker players={bench} selected={playerIn} excluded={player} onSelect={setPlayerIn} label={t('match.playerIn')} collapse/>
       {!bench.length&&<Text style={s.muted}>{t('match.noBench')}</Text>}
     </Sheet>
+    <UndoSheet visible={sheet==='undo'} match={match} profile={profile} teamName={teamName} periodShort={periodShort} disabled={disabled} busy={c.busy} onUndo={eventId=>command({type:'event:undo',eventId})} onClose={()=>setSheet(null)}/>
+    <ShootoutStartSheet visible={sheet==='shootout'} sport={profile.id} teamName={teamName} disabled={disabled} busy={c.busy} onStart={startShootout} onClose={()=>setSheet(null)}/>
     <Sheet visible={sheet==='clock'} title={t('match.advanced')} subtitle={match?`${periodName(period)} · ${formatSportClock(profile,gameClock)}`:undefined} closeLabel={t('common.close')} onClose={()=>setSheet(null)}>
       <Field label={t('clock.set')} placeholder={t('clock.setHint')} value={clockDraft} onChangeText={value=>{setClockDraft(value);setClockError('');}} error={clockError||undefined}
         keyboardType="number-pad" autoCorrect={false} maxLength={6}/>

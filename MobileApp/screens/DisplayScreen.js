@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Button, Card, Icon, PlayerGrid, Segments, SwitchRow, Tile, sharedStyles as s } from '../components/ui';
+import { AnnouncementCard } from '../components/AnnouncementCard';
 import { useI18n } from '../lib/i18n';
 import { displayModeCommand, liveDisplayMode } from '../lib/match-state';
 import { colors } from '../lib/theme';
@@ -9,7 +10,8 @@ const MODES = ['MATCH', 'SPONSOR_ROTATION', 'IDLE', 'HALFTIME', 'FULLTIME', 'TEA
 const MODE_ICONS = { MATCH: 'scoreboard-outline', SPONSOR_ROTATION: 'rotate-right', IDLE: 'sleep', HALFTIME: 'coffee-outline', FULLTIME: 'flag-checkered', TEAM_INTRO: 'account-group', PLAYER_INTRO: 'account-star', BLACKOUT: 'monitor-off' };
 const KNOWN_MODES = [...MODES, 'BLACKOUT', 'SPONSOR', 'CUSTOM', 'GOAL', 'GOAL_INTRO_VIDEO', 'GOAL_PLAYER_VIDEO', 'SUBSTITUTION', 'CARD'];
 
-export function DisplayScreen({ canMutate, sendCommand, snapshot, activeMatchDetails, onStatus }) {
+export function DisplayScreen(props) {
+  const { canMutate, sendCommand, snapshot, activeMatchDetails, onStatus } = props;
   const { t } = useI18n();
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
@@ -45,6 +47,7 @@ export function DisplayScreen({ canMutate, sendCommand, snapshot, activeMatchDet
         disabled={locked || (!activeMatchDetails && ['TEAM_INTRO', 'PLAYER_INTRO'].includes(mode))} onPress={() => setMode(mode)}/>)}</View>
       <Button icon={black ? 'monitor' : 'monitor-off'} label={t('display.' + (black ? 'restore' : 'blackout'))} variant={black ? 'primary' : 'danger'} disabled={locked} onPress={() => act({ type: 'display:blackout' })}/>
     </View>
+    <AnnouncementCard {...props}/>
     <Card title={t('display.intro')}>
       {!activeMatchDetails ? <Text style={s.muted}>{t('display.noMatch')}</Text> : <>
         {snapshot?.mode === 'PLAYER_INTRO' && <Button icon="scoreboard-outline" label={t('display.returnMatch')} disabled={disabled} onPress={() => setMode(liveDisplayMode(snapshot))}/>}
