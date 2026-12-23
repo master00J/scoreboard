@@ -65,6 +65,7 @@ test("HTTP 200 runtime rejection remains a failed command and POST is sent once"
     calls += 1;
     assert.equal(url, "http://localhost:17890/mobile/command");
     assert.equal(init.headers.Authorization, "Bearer session");
+    assert.equal(init.headers["Cache-Control"], "no-store");
     assert.equal(init.method, "POST");
     assert.deepEqual(JSON.parse(init.body), { command: { type: "goal:trigger", side: "home" } });
     return new Response(JSON.stringify({ ok: false, error: "No active match" }), { status: 200 });

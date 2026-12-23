@@ -1,3 +1,4 @@
+import { applyShootoutCommand, parseShootout } from "./shootout.js";
 const isRecord = (value) => !!value && typeof value === "object" && !Array.isArray(value);
 const finite = (value, fallback = 0) => typeof value === "number" && Number.isFinite(value) ? value : fallback;
 const nonnegative = (value, fallback = 0) => Math.max(0, finite(value, fallback));
@@ -372,6 +373,10 @@ export function applyCommandToMatch(match, command) {
     const key = `${side}Score`;
     const delta = command.type === "goal:trigger" ? 1 : finite(command.delta);
     next[key] = Math.max(0, nonnegative(next[key]) + delta);
+    return next;
+  }
+  if (command.type.startsWith("shootout:")) {
+    next.shootoutJson = applyShootoutCommand(parseShootout(next.shootoutJson), command);
     return next;
   }
   if (command.type === "match:setStatus" && typeof command.status === "string") {
