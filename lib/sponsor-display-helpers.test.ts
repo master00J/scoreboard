@@ -3,9 +3,12 @@ import type { Sponsor } from "./types";
 import type { SponsorLedgerPayload } from "./sponsor-telemetry";
 import { isManualClipSession, rotationLiveClipSponsorId } from "./sponsor-telemetry";
 import {
+  HUD_HANDOVER_HOLD_MS,
+  HUD_HANDOVER_SCOREBOARD_HOLD_MS,
   HUD_UNCONFIRMED_GRACE_MS,
   applySponsorBudgetCapToSpreadPhase,
   finalizeSponsorDistPhase,
+  hudHandoverClip,
   hudRosterPhase,
   scheduledSlotRearms,
   spreadPhaseKeepingLiveClip,
@@ -58,6 +61,48 @@ describe("hudRosterPhase", () => {
         nowMs: 20_000,
       }),
     ).toBe("sponsor");
+  });
+});
+
+describe("hudHandoverClip", () => {
+  const clip = {
+    sponsorId: "blue-cube",
+    mediaId: "blue-cube-video",
+    startedAtMs: 0,
+    expectedPlaySec: 14,
+    clipSessionId: "m-halftime-0-3-blue-cube",
+  } as unknown as NonNullable<SponsorLedgerPayload["activeClip"]>;
+  const last = { clip, segmentKey: "m:halftime", seenAtMs: 14_000 };
+  const opts = {
+    last,
+    segmentKey: "m:halftime",
+    predictedPhase: "sponsor" as const,
+    interrupted: false,
+    nowMs: 14_600,
+  };
+
+  it("blijft bij een wissel op de clip die nog in beeld staat, ook als het rooster al verder is", () => {
+    expect(hudHandoverClip(opts)).toBe(clip);
+    expect(hudHandoverClip({ ...opts, nowMs: 14_000 + HUD_HANDOVER_HOLD_MS - 1 })).toBe(clip);
+  });
+
+  it("laat los als het scherm te lang niets meldt", () => {
+    expect(hudHandoverClip({ ...opts, nowMs: 14_000 + HUD_HANDOVER_HOLD_MS })).toBeNull();
+  });
+
+  it("volgt sneller als er een scorebordpauze komt", () => {
+    const pause = { ...opts, predictedPhase: "scoreboard" as const };
+    expect(hudHandoverClip({ ...pause, nowMs: 14_000 + HUD_HANDOVER_SCOREBOARD_HOLD_MS - 1 })).toBe(clip);
+    expect(hudHandoverClip({ ...pause, nowMs: 14_000 + HUD_HANDOVER_SCOREBOARD_HOLD_MS })).toBeNull();
+  });
+
+  it("houdt niets vast in een andere fase, tijdens een onderbreking of na een handmatige clip", () => {
+    expect(hudHandoverClip({ ...opts, segmentKey: "m:SECOND_HALF" })).toBeNull();
+    expect(hudHandoverClip({ ...opts, interrupted: true })).toBeNull();
+    expect(
+      hudHandoverClip({ ...opts, last: { ...last, clip: { ...clip, clipSessionId: "manual:1" } } }),
+    ).toBeNull();
+    expect(hudHandoverClip({ ...opts, last: null })).toBeNull();
   });
 });
 

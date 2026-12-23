@@ -37,7 +37,9 @@ import {
   applySponsorBudgetCapToSpreadPhase,
   sponsorSpreadBudgetReached,
   allActiveSponsorSectionBudgetsExhausted,
+  hudHandoverClip,
   hudRosterPhase,
+  type HudConfirmedClip,
   secondsUntilNextSponsorSlot,
   sectionForStatus,
   sponsorBesideShowsPanel,
@@ -395,6 +397,8 @@ export function useSponsorPhaseHud(match: Match | null): SponsorPhaseHudModel {
   }, [match?.id]);
 
   const matchSponsorRotationWasActiveRef = useRef(false);
+  /** Laatste clip die het stadionscherm meldde; blijft in het paneel tot het scherm de volgende meldt. */
+  const lastConfirmedClipRef = useRef<HudConfirmedClip | null>(null);
 
   useEffect(() => {
     sponsorPhaseHangRef.current = null;
@@ -893,8 +897,31 @@ export function useSponsorPhaseHud(match: Match | null): SponsorPhaseHudModel {
         sponsorLedger.matchId === match.id &&
         sponsorLedger.segmentKey === telemetrySegmentKey;
 
+      /** Clip die het scherm nu meldt, of die daar bij een wissel nog als laatste beeld staat. */
+      const reportedClip =
+        ledgerMatchesSegment && match
+          ? ledgerActiveClipStillLiveForMatchSegment(match, section, sponsorLedger, now)
+          : null;
+      if (reportedClip && telemetrySegmentKey) {
+        lastConfirmedClipRef.current = {
+          clip: reportedClip,
+          segmentKey: telemetrySegmentKey,
+          seenAtMs: now,
+        };
+      }
+      const heldClip =
+        ledgerMatchesSegment && !reportedClip
+          ? hudHandoverClip({
+              last: lastConfirmedClipRef.current,
+              segmentKey: telemetrySegmentKey,
+              predictedPhase: dist.phase,
+              interrupted: sponsorInterrupted,
+              nowMs: now,
+            })
+          : null;
+
       if (ledgerMatchesSegment && match) {
-        const acLive = ledgerActiveClipStillLiveForMatchSegment(match, section, sponsorLedger!, now);
+        const acLive = reportedClip;
         if (acLive) {
           /**
            * Actieve clip op het scherm (display → ledger). Bevestigt de sponsor-fase,
@@ -929,6 +956,10 @@ export function useSponsorPhaseHud(match: Match | null): SponsorPhaseHudModel {
         effectiveSponsorId = capped.sponsorFilterId;
         if (capped.phase === "scoreboard") hangRef.current = null;
       }
+      if (heldClip) {
+        effectivePhase = "sponsor";
+        effectiveSponsorId = heldClip.sponsorId;
+      }
 
       const name =
         effectivePhase === "sponsor" && effectiveSponsorId == null
@@ -937,10 +968,7 @@ export function useSponsorPhaseHud(match: Match | null): SponsorPhaseHudModel {
             ? (sponsors.find((s) => s.id === effectiveSponsorId)?.name ?? effectiveSponsorId)
             : null;
 
-      const liveClip =
-        ledgerMatchesSegment && match
-          ? ledgerActiveClipStillLiveForMatchSegment(match, section, sponsorLedger, now)
-          : null;
+      const liveClip = reportedClip ?? heldClip;
       const playingMediaId =
         liveClip?.mediaId ??
         (mode === "SPONSOR" ? state?.activeMediaId ?? null : null);
@@ -961,8 +989,12 @@ export function useSponsorPhaseHud(match: Match | null): SponsorPhaseHudModel {
       let playbackConfirmed = false;
 
       if (ledgerMatchesSegment && match) {
-        const acLive = ledgerActiveClipStillLiveForMatchSegment(match, section, sponsorLedger!, now);
-        if (effectivePhase === "sponsor" && acLive) {
+        const acLive = reportedClip;
+        if (heldClip) {
+          sponsorClipProgress = 1;
+          clipRemainingSec = 0;
+          playbackConfirmed = true;
+        } else if (effectivePhase === "sponsor" && acLive) {
           const elapsedSec = sponsorTelemetryActiveClipElapsedSec(acLive, now);
           const totalSec = Math.max(0.1, acLive.expectedPlaySec || 0.1);
           sponsorClipProgress = Math.min(1, elapsedSec / totalSec);
