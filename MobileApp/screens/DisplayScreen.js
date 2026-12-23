@@ -11,7 +11,7 @@ const MODE_ICONS = { MATCH: 'scoreboard-outline', SPONSOR_ROTATION: 'rotate-righ
 const KNOWN_MODES = [...MODES, 'BLACKOUT', 'SPONSOR', 'CUSTOM', 'GOAL', 'GOAL_INTRO_VIDEO', 'GOAL_PLAYER_VIDEO', 'SUBSTITUTION', 'CARD'];
 
 export function DisplayScreen(props) {
-  const { canMutate, sendCommand, snapshot, activeMatchDetails, onStatus } = props;
+  const { canMutate, role, sendCommand, snapshot, activeMatchDetails, onStatus } = props;
   const { t } = useI18n();
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
@@ -40,7 +40,7 @@ export function DisplayScreen(props) {
         <Text accessibilityLiveRegion="polite" style={[local.nowMode, black && { color: colors.danger }]}>{snapshot?.safeMode ? t('display.safeMode') : activeMode}</Text>
       </View>
     </View>
-    {!canMutate && <Text style={s.muted}>{t('display.viewer')}</Text>}
+    {role === 'viewer' && <Text style={s.muted}>{t('display.viewer')}</Text>}
     <View style={{ gap: 10 }}>
       <Text accessibilityRole="header" style={s.title}>{t('display.chooseMode')}</Text>
       <View style={local.grid}>{MODES.map((mode) => <Tile key={mode} basis="30%" icon={MODE_ICONS[mode]} label={t('display.mode' + mode)} selected={snapshot?.mode === mode && !snapshot?.safeMode}

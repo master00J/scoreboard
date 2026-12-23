@@ -1994,6 +1994,8 @@
     "licenses": "Licenze e software open source…"
   },
   "scoreboard": {
+    "subOut": "ESCE",
+    "subIn": "ENTRA",
     "pause": "PAUSA",
     "matchEnd": "RISULTATO FINALE",
     "serve": "SERVIZIO",

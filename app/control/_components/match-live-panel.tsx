@@ -401,7 +401,7 @@ function subLineLabel(match: Match, line: SubLine): string {
     line.teamId === match.homeTeamId ? match.homeTeam.shortName : match.awayTeam.shortName;
   const outS = outP ? `#${outP.number} ${outP.lastName}` : "?";
   const inS = inP ? `#${inP.number} ${inP.lastName}` : "?";
-  return `${teamShort}: ${outS} â†’ ${inS}`;
+  return `${teamShort}: ${outS} → ${inS}`;
 }
 
 function MatchFieldLineupDialog({
