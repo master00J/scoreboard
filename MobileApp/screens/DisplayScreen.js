@@ -9,7 +9,7 @@ const MODES = ['MATCH', 'SPONSOR_ROTATION', 'IDLE', 'HALFTIME', 'FULLTIME', 'TEA
 const PRESETS = ['FIRST_HALF', 'SECOND_HALF', 'ET1', 'ET2'];
 const KNOWN_MODES = [...MODES, 'BLACKOUT', 'SPONSOR', 'CUSTOM', 'GOAL', 'GOAL_INTRO_VIDEO', 'GOAL_PLAYER_VIDEO', 'SUBSTITUTION', 'CARD'];
 
-export function DisplayScreen({ canMutate, sendCommand, snapshot, activeMatchDetails, onStatus }) {
+export function DisplayScreen({ canMutate, role, sendCommand, snapshot, activeMatchDetails, onStatus }) {
   const { t } = useI18n();
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
@@ -31,7 +31,7 @@ export function DisplayScreen({ canMutate, sendCommand, snapshot, activeMatchDet
       <View style={{ padding: 14, borderRadius: 12, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line }}>
         <Text accessibilityLiveRegion="polite" style={[s.text, { color: colors.accent }]}>{t('display.current', { mode: snapshot?.safeMode ? t('display.safeMode') : activeMode })}</Text>
       </View>
-      {!canMutate && <Text style={s.muted}>{t('display.viewer')}</Text>}
+      {role === 'viewer' && <Text style={s.muted}>{t('display.viewer')}</Text>}
       <View style={s.row}>{MODES.map((mode) => <Chip key={mode} label={t('display.mode' + mode)} selected={snapshot?.mode === mode && !snapshot?.safeMode} disabled={disabled || !!snapshot?.safeMode || ((!activeMatchDetails) && ['TEAM_INTRO', 'PLAYER_INTRO'].includes(mode))} onPress={() => setMode(mode)}/>)}</View>
     </Card>
     <Card title={t('display.safety')}>

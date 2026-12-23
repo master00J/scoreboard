@@ -57,7 +57,7 @@ function parseLocalDate(value) {
   return date.toISOString();
 }
 
-export function SetupScreen({ canCall, canMutate, isCloud, baseUrl, sessionToken, callBridge, onStatus }) {
+export function SetupScreen({ canCall, canMutate, role, isCloud, baseUrl, sessionToken, callBridge, onStatus }) {
   const { t, locale } = useI18n();
   const copy = useRef(t); copy.current = t;
   const status = useRef(onStatus); status.current = onStatus;
@@ -182,7 +182,7 @@ export function SetupScreen({ canCall, canMutate, isCloud, baseUrl, sessionToken
   return <>
     <Card title={t('setup.title')} subtitle={t('setup.subtitle')}>
       <Button label={t('setup.refresh')} variant="secondary" onPress={reload} loading={busy}/>
-      {!canMutate && <Text style={s.muted}>{t('setup.viewer')}</Text>}
+      {role === 'viewer' && <Text style={s.muted}>{t('setup.viewer')}</Text>}
       {loadError && <Text accessibilityLiveRegion="polite" style={{ color: colors.danger }}>{t('setup.loadError')}</Text>}
     </Card>
     <Card title={t('setup.homeTitle')}>

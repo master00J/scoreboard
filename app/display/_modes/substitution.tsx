@@ -37,8 +37,8 @@ export function SubstitutionMode({
         {heading}
       </div>
       <div className="flex max-w-full flex-wrap justify-center gap-10 px-6">
-        <PlayerCard player={playerOut} label="OUT" color="#ef4444" arrow="↓" />
-        <PlayerCard player={playerIn} label="IN" color="#22c55e" arrow="↑" />
+        <PlayerCard player={playerOut} label={t("scoreboard.subOut")} color="#ef4444" arrow="↓" />
+        <PlayerCard player={playerIn} label={t("scoreboard.subIn")} color="#22c55e" arrow="↑" />
       </div>
     </motion.div>
   );

@@ -1954,6 +1954,8 @@
     "licenses": "Licences et open source…"
   },
   "scoreboard": {
+    "subOut": "SORTIE",
+    "subIn": "ENTRÉE",
     "half1": "1RE MI-TEMPS",
     "half2": "2E MI-TEMPS",
     "overtime": "PROLONGATION",

@@ -1954,6 +1954,8 @@
     "licenses": "Licenties en open source…"
   },
   "scoreboard": {
+    "subOut": "UIT",
+    "subIn": "IN",
     "half1": "1E HELFT",
     "half2": "2E HELFT",
     "overtime": "VERLENGING",

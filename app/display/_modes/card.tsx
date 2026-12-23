@@ -1,6 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
+import { useTranslation } from "react-i18next";
 import type { Player } from "@/lib/types";
 
 export function CardMode({
@@ -12,9 +13,15 @@ export function CardMode({
   color: "YELLOW" | "RED" | "GREEN";
   minute: number;
 }) {
+  const { t } = useTranslation();
   const bg = color === "YELLOW" ? "#fbbf24" : color === "GREEN" ? "#22c55e" : "#dc2626";
-  const label =
-    color === "YELLOW" ? "Yellow card" : color === "GREEN" ? "Green card" : "Red card";
+  const label = t(
+    color === "YELLOW"
+      ? "matchLive.yellowCard"
+      : color === "GREEN"
+        ? "matchLive.greenCard"
+        : "matchLive.redCard",
+  );
   return (
     <motion.div
       initial={{ opacity: 0 }}
