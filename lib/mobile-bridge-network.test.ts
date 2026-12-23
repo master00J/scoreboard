@@ -135,12 +135,27 @@ describe("keuze opslaan en tonen", () => {
   });
 
   it("toont de telefoon alleen adressen waarop de bridge echt luistert", () => {
-    expect(bridgeAddresses({ host: "192.168.1.20", via: "auto", adapter: ethernet }, [ethernet, wifi])).toEqual(["192.168.1.20"]);
-    expect(bridgeAddresses({ host: "0.0.0.0", via: "all", adapter: null }, [hyperV, ethernet, wifi])).toEqual([
+    expect(bridgeAddresses({ host: "192.168.1.20", via: "auto", adapter: ethernet }, [ethernet, wifi], null)).toEqual(["192.168.1.20"]);
+    expect(bridgeAddresses({ host: "0.0.0.0", via: "all", adapter: null }, [hyperV, ethernet, wifi], null)).toEqual([
       "192.168.1.20",
       "10.0.5.7",
       "172.20.16.1",
     ]);
-    expect(bridgeAddresses({ host: "0.0.0.0", via: "all", adapter: null }, [])).toEqual(["127.0.0.1"]);
+    expect(bridgeAddresses({ host: "0.0.0.0", via: "all", adapter: null }, [], null)).toEqual(["127.0.0.1"]);
+  });
+
+  it("zet het netwerk van de pc vooraan in de QR-code, niet een VPN-adres", () => {
+    const tailscale: NetworkAdapter = { name: "Tailscale", address: "100.126.126.3", netmask: "255.255.255.255", virtual: true };
+    const listed = listNetworkAdapters({
+      Tailscale: [{ address: "100.126.126.3", netmask: "255.255.255.255", family: "IPv4", internal: false }],
+    });
+    expect(listed).toEqual([tailscale]);
+    const all = { host: "0.0.0.0", via: "all", adapter: null } as const;
+    expect(bridgeAddresses(all, [tailscale, wifi, ethernet], "192.168.1.20")[0]).toBe("192.168.1.20");
+    // Alle verkeer via de VPN: de route wijst dan naar een adres dat telefoons niet kunnen bereiken.
+    expect(bridgeAddresses(all, [tailscale, ethernet], "100.126.126.3")[0]).toBe("192.168.1.20");
+    expect(resolveBridgeBind({ mode: "auto" }, [tailscale, ethernet], "100.126.126.3").host).toBe("192.168.1.20");
+    // Eén echt netwerk plus een VPN is geen keuze die de club moet maken.
+    expect(initialBridgeNetworkChoice([tailscale, ethernet], "192.168.1.20", true)).toEqual({ mode: "auto" });
   });
 });

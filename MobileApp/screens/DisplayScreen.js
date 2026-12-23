@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Button, Card, Chip, ConfirmButton, sharedStyles as s } from '../components/ui';
 import { useI18n } from '../lib/i18n';
-import { clockAdjustDelta, sportProfile } from '../lib/match-state';
+import { clockAdjustDelta, displayModeCommand, liveDisplayMode, sportProfile } from '../lib/match-state';
 import { colors } from '../lib/theme';
 
 const MODES = ['MATCH', 'SPONSOR_ROTATION', 'IDLE', 'HALFTIME', 'FULLTIME', 'TEAM_INTRO', 'PLAYER_INTRO'];
@@ -25,7 +25,7 @@ export function DisplayScreen({ canMutate, sendCommand, snapshot, activeMatchDet
     catch { if (mounted.current) onStatus?.(t('display.commandError'), 'error'); return false; }
     finally { lock.current = false; if (mounted.current) setBusy(false); }
   }
-  const setMode = (mode, meta) => act({ type: 'display:setMode', mode, ...(meta ? { meta } : {}) });
+  const setMode = (mode, meta) => act(displayModeCommand(mode, meta));
   return <>
     <Card title={t('display.title')} subtitle={t('display.subtitle')}>
       <View style={{ padding: 14, borderRadius: 12, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line }}>
@@ -58,7 +58,7 @@ export function DisplayScreen({ canMutate, sendCommand, snapshot, activeMatchDet
           {!team.players?.length && <Text style={s.muted}>{t('display.noPlayers')}</Text>}
           <View style={s.row}>{(team.players ?? []).map((player) => <Chip key={player.id} label={'#' + player.number + ' ' + [player.firstName, player.lastName].filter(Boolean).join(' ')} selected={snapshot?.mode === 'PLAYER_INTRO' && snapshot?.activePlayerId === player.id} disabled={disabled || !!snapshot?.safeMode} onPress={() => setMode('PLAYER_INTRO', { activePlayerId: player.id })}/>)}</View>
         </View>)}
-        <Button label={t('display.returnMatch')} variant="secondary" disabled={disabled} onPress={() => setMode('MATCH')}/>
+        <Button label={t('display.returnMatch')} variant="secondary" disabled={disabled} onPress={() => setMode(liveDisplayMode(snapshot))}/>
       </>}
     </Card>
   </>;

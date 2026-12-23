@@ -1,6 +1,9 @@
 import { Component, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, KeyboardAvoidingView, Linking, Platform, Pressable, RefreshControl, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, KeyboardAvoidingView, Linking, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+// Niet de SafeAreaView van react-native: die doet niets op Android, waar de app onder de status- en navigatiebalk doorloopt.
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { FieldScrollView, useKeyboardOpen } from './ui';
 import { I18nProvider, locales, useI18n } from '../lib/i18n';
 import { useController } from '../lib/useController';
 import { colors } from '../lib/theme';
@@ -16,7 +19,7 @@ const SPORT_ICONS={FOOTBALL:'⚽',FUTSAL:'⚽',BASKETBALL:'🏀',VOLLEYBALL:'�
 function Shell() {
   const c=useController();const {t,locale,setLocale}=useI18n();
   const cycleLocale=()=>setLocale(locales[(Math.max(0,locales.indexOf(locale))+1)%locales.length]);
-  const [tab,setTab]=useState('connection');const scroll=useRef(null);
+  const [tab,setTab]=useState('connection');const scroll=useRef(null);const typing=useKeyboardOpen();
   const select=value=>{setTab(value);scroll.current?.scrollTo({y:0,animated:false});};
   const connectWithCode=useRef(c.connectWithCode);
   connectWithCode.current=c.connectWithCode;
@@ -54,8 +57,8 @@ function Shell() {
       <View style={[s.dot,{backgroundColor:connectedColor}]}/><Text style={[s.connectionText,{color:connectedColor}]}>{t(`connection.${c.state}`)}</Text>
       <Text style={s.connectionMode}>{c.isCloud?'Cloud':'LAN'}{c.canCall?` · ${t(`common.${c.role}`)}`:''}</Text><Text style={{color:colors.muted,fontSize:18}}>›</Text>
     </Pressable>
-    <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}>
-      <ScrollView ref={scroll} style={{flex:1}} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled"
+    <KeyboardAvoidingView style={{flex:1}} behavior="padding">
+      <FieldScrollView scrollRef={scroll} typing={typing} style={{flex:1}} contentStyle={s.content}
         refreshControl={<RefreshControl refreshing={c.refreshing&&!c.authenticating} onRefresh={()=>c.refresh(true)} tintColor={colors.accent} colors={[colors.accent]} enabled={c.canCall}/> }>
         {tab!=='connection'&&c.canCall&&!c.connected&&<View style={s.banner}><Text style={{color:colors.warning,fontSize:20}}>!</Text><View style={{flex:1,gap:4}}><Text style={s.bannerText}>{t('connection.staleHint')}</Text>{Number.isFinite(c.age)&&<Text style={s.muted}>{t('connection.lastUpdate',{seconds:Math.floor(c.age/1000)})}</Text>}</View></View>}
         {tab!=='connection'&&c.canCall&&c.role==='viewer'&&<Text style={s.readOnly}>{t('connection.viewerHint')}</Text>}
@@ -64,7 +67,7 @@ function Shell() {
         {tab==='setup'&&<SetupScreen {...props}/>}
         {tab==='media'&&<MediaScreen {...props}/>}
         {tab==='display'&&<DisplayScreen {...props}/>}
-      </ScrollView>
+      </FieldScrollView>
       {/* Zwevende melding: live-knoppen verspringen niet wanneer er een melding verschijnt of verdwijnt. */}
       {c.notice&&<View style={[s.notice,{borderLeftColor:c.notice.kind==='error'?colors.danger:c.notice.kind==='warning'?colors.warning:colors.accent}]} accessibilityLiveRegion="polite">
         <View style={{flex:1,gap:4}}><Text style={s.noticeText}>{c.notice.text||t(c.notice.key,noticeValues)}</Text>
@@ -84,7 +87,7 @@ class ErrorBoundary extends Component {
     return <SafeAreaView style={s.loading}><Text style={s.noticeText}>ArenaCue Control kon niet starten.</Text><Text style={s.muted}>{String(this.state.error?.message||this.state.error)}</Text></SafeAreaView>;
   }
 }
-export default function AppShell(){return <ErrorBoundary><I18nProvider><Shell/></I18nProvider></ErrorBoundary>;}
+export default function AppShell(){return <SafeAreaProvider><ErrorBoundary><I18nProvider><Shell/></I18nProvider></ErrorBoundary></SafeAreaProvider>;}
 const s=StyleSheet.create({
   safe:{flex:1,backgroundColor:colors.bg},loading:{flex:1,backgroundColor:colors.bg,justifyContent:'center',alignItems:'center',gap:15},
   header:{paddingHorizontal:20,paddingTop:12,paddingBottom:14,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12},brand:{flexDirection:'row',gap:10,alignItems:'center',flex:1},logo:{width:37,height:37},brandName:{color:colors.text,fontSize:18,fontWeight:'700',letterSpacing:-.4},brandCaption:{color:colors.muted,fontSize:12,marginTop:3},language:{minHeight:42,minWidth:42,alignItems:'center',justifyContent:'center',borderRadius:13,borderWidth:1,borderColor:colors.line},languageText:{color:colors.muted,fontSize:13,fontWeight:'700'},

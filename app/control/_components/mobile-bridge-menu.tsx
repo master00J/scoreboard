@@ -1,8 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+import { Smartphone, X } from "lucide-react";
 import * as QRCode from "qrcode";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Select } from "@/components/ui/form";
 import { toast } from "@/components/ui/toast";
 import type { MobileBridgeInfo } from "@/lib/desktop-bridge";
@@ -28,8 +32,8 @@ function PairCodeQr({ pairCode, label }: { pairCode: string; label: string }) {
     }
     QRCode.toDataURL(pairCode, {
       errorCorrectionLevel: "M",
-      margin: 1,
-      width: 132,
+      margin: 2,
+      width: 440,
       color: { dark: "#0f172a", light: "#ffffff" },
     })
       .then((url) => {
@@ -43,8 +47,12 @@ function PairCodeQr({ pairCode, label }: { pairCode: string; label: string }) {
     };
   }, [pairCode]);
 
-  if (!qrDataUrl) return null;
-  return <img src={qrDataUrl} alt={label} className="h-[96px] w-[96px] rounded-md bg-white p-1" />;
+  // Vaste plaats, ook tijdens het tekenen: zo verspringt het venster niet. Groot genoeg voor een telefoon op armlengte.
+  return (
+    <div className="size-[220px] shrink-0 overflow-hidden rounded-lg bg-white" data-pair-qr>
+      {qrDataUrl ? <img src={qrDataUrl} alt={label} className="size-full" draggable={false} /> : null}
+    </div>
+  );
 }
 
 /** Op welk netwerk van deze pc de telefoonbediening luistert. */
@@ -133,105 +141,91 @@ function BridgeNetworkPicker({
 
 function MobileBridgePanel({ info, onChange }: { info: MobileBridgeInfo; onChange?: (info: MobileBridgeInfo) => void }) {
   const { t } = useTranslation();
-  const [showOperatorSecrets, setShowOperatorSecrets] = useState(false);
+  // Standaard zonder PIN: wie de QR van het scherm fotografeert, kan dan alleen meekijken.
+  const [operator, setOperator] = useState(false);
   const bridgeUrl = info.bridgeUrls[0] ?? (info.port ? `http://localhost:${info.port}` : "");
-  const localPairCodeViewer =
+  const pairCodeViewer =
     info.pairCodes[0] ??
     (bridgeUrl && info.pairingCode ? buildLocalPairCode(bridgeUrl, info.pairingCode, "") : "");
-  const localPairCodeOperator =
+  const pairCodeOperator =
     info.pairCodesOperator?.[0] ??
-    (bridgeUrl && info.pairingCode
-      ? buildLocalPairCode(bridgeUrl, info.pairingCode, info.operatorPin ?? "")
-      : "");
-  const activeLanPairCode = showOperatorSecrets ? localPairCodeOperator : localPairCodeViewer;
+    (bridgeUrl && info.pairingCode ? buildLocalPairCode(bridgeUrl, info.pairingCode, info.operatorPin ?? "") : "");
+  const pairCode = operator ? pairCodeOperator : pairCodeViewer;
+
+  function copy(text: string, title: string, description?: string) {
+    void navigator.clipboard?.writeText(text);
+    toast({ title, description });
+  }
 
   return (
-    <div className="flex flex-col gap-3 p-4">
-      {info.cloud.enabled && info.cloud.pairCode ? (
-        <div className="rounded-lg border border-green-500/40 bg-card p-3 text-xs shadow-sm">
-          <div className="flex items-start gap-3">
-            <PairCodeQr pairCode={info.cloud.pairCode} label={t("bridge.cloudQrAlt")} />
-            <div className="flex flex-col gap-1">
-              <span className="font-semibold text-green-500">{t("bridge.cloudTitle")}</span>
-              <span className="text-muted-foreground">{t("bridge.cloudHint")}</span>
-              <span className="font-mono text-muted-foreground">venue: {info.cloud.venueId}</span>
+    <div className="flex flex-col gap-3">
+      {info.enabled && info.pairingCode ? (
+        <div className="rounded-lg border border-border bg-background/60 p-4 text-sm">
+          <p className="font-semibold">{t("bridge.lanTitle")}</p>
+          <div className="mt-3 grid grid-cols-2 gap-2" role="radiogroup" aria-label={t("bridge.accessLabel")}>
+            {[false, true].map((value) => (
+              <Button
+                key={String(value)}
+                type="button"
+                size="sm"
+                role="radio"
+                aria-checked={operator === value}
+                variant={operator === value ? "default" : "outline"}
+                disabled={value && !info.operatorPin}
+                data-pair-role={value ? "operator" : "viewer"}
+                onClick={() => setOperator(value)}
+              >
+                {t(value ? "bridge.accessOperator" : "bridge.accessViewer")}
+              </Button>
+            ))}
+          </div>
+          <div className="mt-4 flex flex-wrap items-start gap-4">
+            <PairCodeQr pairCode={pairCode} label={t("bridge.lanQrAlt")} />
+            <div className="flex min-w-[180px] flex-1 flex-col gap-2">
+              <p className="text-muted-foreground">
+                {t(operator ? "bridge.accessOperatorHint" : "bridge.accessViewerHint")}
+              </p>
+              <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+                <dt className="text-muted-foreground">{t("bridge.addressLabel")}</dt>
+                <dd className="select-text break-all font-mono">{bridgeUrl}</dd>
+                <dt className="text-muted-foreground">{t("bridge.pairingLabel")}</dt>
+                <dd className="select-text font-mono">{info.pairingCode}</dd>
+                {operator && info.operatorPin ? (
+                  <>
+                    <dt className="text-muted-foreground">{t("bridge.operatorPinLabel")}</dt>
+                    <dd className="select-text font-mono">{info.operatorPin}</dd>
+                  </>
+                ) : null}
+              </dl>
               <button
                 type="button"
-                className="w-fit font-mono text-primary underline"
-                onClick={() => {
-                  void navigator.clipboard?.writeText(info.cloud.pairCode ?? "");
-                  toast({ title: t("bridge.cloudCodeCopied") });
-                }}
+                className="w-fit text-xs text-primary underline"
+                onClick={() =>
+                  copy(pairCode, t("bridge.lanCodeCopied"), t(operator ? "bridge.withPin" : "bridge.viewerOnly"))
+                }
               >
-                {t("bridge.copyUrl")}
+                {t("bridge.copyCode")}
               </button>
             </div>
           </div>
         </div>
       ) : null}
 
-      {info.enabled && info.pairingCode ? (
-        <div className="rounded-lg border border-border bg-card p-3 text-xs shadow-sm">
-          <div className="flex items-start gap-3">
-            <PairCodeQr pairCode={activeLanPairCode} label={t("bridge.lanQrAlt")} />
-            <div className="flex flex-col gap-1">
-              <span className="font-semibold text-foreground">{t("bridge.lanTitle")}</span>
-              <span className="text-muted-foreground">{t("bridge.hint")}</span>
-              {!showOperatorSecrets ? (
-                <span className="text-muted-foreground">{t("bridge.viewerOnlyHint")}</span>
-              ) : null}
-              <span className="font-mono text-muted-foreground">
-                {t("bridge.pairingLabel")} {info.pairingCode}
-              </span>
-              {info.operatorPin && showOperatorSecrets ? (
-                <span className="font-mono text-green-500">
-                  {t("bridge.operatorPinLabel")} {info.operatorPin}
-                </span>
-              ) : info.operatorPin ? (
-                <span className="font-mono text-muted-foreground">
-                  {t("bridge.operatorPinLabel")} ••••••
-                </span>
-              ) : null}
-              <label className="flex items-center gap-2 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  className="rounded border-border"
-                  checked={showOperatorSecrets}
-                  onChange={(e) => setShowOperatorSecrets(e.target.checked)}
-                />
-                <span>{t("bridge.showOperatorSecrets")}</span>
-              </label>
-              {bridgeUrl ? (
-                <button
-                  type="button"
-                  className="w-fit font-mono text-primary underline"
-                  title={t("bridge.copyUrl")}
-                  onClick={() => {
-                    void navigator.clipboard?.writeText(bridgeUrl);
-                    toast({ title: t("bridge.copyUrl"), description: bridgeUrl });
-                  }}
-                >
-                  {bridgeUrl}
-                </button>
-              ) : null}
-              {activeLanPairCode ? (
-                <button
-                  type="button"
-                  className="w-fit text-primary underline"
-                  onClick={() => {
-                    void navigator.clipboard?.writeText(activeLanPairCode);
-                    toast({
-                      title: t("bridge.lanCodeCopied"),
-                      description: showOperatorSecrets ? t("bridge.withPin") : t("bridge.viewerOnly"),
-                    });
-                  }}
-                >
-                  {t("bridge.copyUrl")}
-                </button>
-              ) : null}
-              <span className={info.operatorPinConfigured ? "text-green-500" : "text-amber-500"}>
-                {info.operatorPinConfigured ? t("bridge.connected") : t("bridge.viewerOnlyStatus")}
-              </span>
+      {info.cloud.enabled && info.cloud.pairCode ? (
+        <div className="rounded-lg border border-border bg-background/60 p-4 text-sm">
+          <p className="font-semibold">{t("bridge.cloudTitle")}</p>
+          <div className="mt-3 flex flex-wrap items-start gap-4">
+            <PairCodeQr pairCode={info.cloud.pairCode} label={t("bridge.cloudQrAlt")} />
+            <div className="flex min-w-[180px] flex-1 flex-col gap-2">
+              <p className="text-muted-foreground">{t("bridge.cloudHint")}</p>
+              <p className="break-all font-mono text-xs text-muted-foreground">venue: {info.cloud.venueId}</p>
+              <button
+                type="button"
+                className="w-fit text-xs text-primary underline"
+                onClick={() => copy(info.cloud.pairCode ?? "", t("bridge.cloudCodeCopied"))}
+              >
+                {t("bridge.copyCode")}
+              </button>
             </div>
           </div>
         </div>
@@ -252,60 +246,45 @@ export function MobileBridgeMenu({
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    function onPointerDown(event: MouseEvent) {
-      if (!rootRef.current?.contains(event.target as Node)) {
-        setOpen(false);
-      }
-    }
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") setOpen(false);
-    }
-    document.addEventListener("mousedown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open]);
 
   if (!info?.enabled && !info?.cloud.enabled) return null;
 
-  const cloudActive = Boolean(info.cloud.enabled && info.cloud.pairCode);
-  const lanActive = Boolean(info.enabled && info.pairingCode);
-
   return (
-    <div ref={rootRef} className="relative">
-      <button
+    <>
+      <Button
         type="button"
-        onClick={() => setOpen((value) => !value)}
-        aria-expanded={open}
+        size="sm"
+        variant="outline"
+        className="h-8 gap-2"
         aria-haspopup="dialog"
-        className="inline-flex items-center gap-2 rounded-lg border border-border bg-secondary/60 px-3 py-1.5 text-xs font-medium text-foreground hover:bg-secondary"
+        aria-expanded={open}
+        title={t("bridge.title")}
+        data-mobile-bridge-open
+        onClick={() => setOpen(true)}
       >
-        <span className="flex items-center gap-1.5">
-          <span className={`h-2 w-2 rounded-full ${cloudActive || lanActive ? "bg-green-500" : "bg-muted-foreground"}`} />
-          {t("bridge.title")}
-        </span>
-        <span className="text-muted-foreground">{open ? "▴" : "▾"}</span>
-      </button>
+        <Smartphone className="size-4" />
+        <span className="hidden sm:inline">{t("bridge.title")}</span>
+      </Button>
 
-      {open ? (
-        <div
-          role="dialog"
-          aria-label={t("bridge.title")}
-          className="absolute right-0 top-[calc(100%+8px)] z-50 w-[min(92vw,420px)] rounded-xl border border-border bg-card shadow-xl"
-        >
-          <div className="border-b border-border px-4 py-3">
-            <p className="text-sm font-semibold">{t("bridge.title")}</p>
-            <p className="text-xs text-muted-foreground">{t("bridge.hint")}</p>
-          </div>
-          <MobileBridgePanel info={info} onChange={onChange} />
-        </div>
-      ) : null}
-    </div>
+      {/* Buiten de kopbalk renderen: die heeft backdrop-blur en is een eigen laag, waardoor het wedstrijdpaneel
+          eronder over de QR-code heen tekende. */}
+      {createPortal(
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogContent size="md">
+            <div className="mb-4 flex items-start justify-between gap-3" data-mobile-bridge-dialog>
+              <div>
+                <DialogTitle>{t("bridge.title")}</DialogTitle>
+                <DialogDescription>{t("bridge.hint")}</DialogDescription>
+              </div>
+              <Button type="button" size="sm" variant="ghost" aria-label={t("common.close")} onClick={() => setOpen(false)}>
+                <X className="size-4" />
+              </Button>
+            </div>
+            <MobileBridgePanel info={info} onChange={onChange} />
+          </DialogContent>
+        </Dialog>,
+        document.body,
+      )}
+    </>
   );
 }

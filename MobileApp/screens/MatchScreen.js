@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Button, Card, Chip, ConfirmButton, EmptyState, Field, Sheet, sharedStyles as s } from '../components/ui';
+import { Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Button, Card, Chip, ConfirmButton, EmptyState, Field, RevealField, Sheet, sharedStyles as s } from '../components/ui';
 import { colors } from '../lib/theme';
 import { useI18n } from '../lib/i18n';
 import {
@@ -54,13 +54,15 @@ function PeriodButton({label,active,disabled,onPress}) {
     style={({pressed})=>[local.period,active&&local.periodActive,disabled&&local.disabled,pressed&&!disabled&&{opacity:.7}]}>
     <Text style={[local.periodText,active&&{color:colors.bg}]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{label}</Text></Pressable>;
 }
-function PlayerPicker({players,selected,onSelect,excluded,label}) {
+/** `collapse`: na een keuze blijft alleen die speler staan, zodat de volgende lijst meteen in beeld komt. */
+function PlayerPicker({players,selected,onSelect,excluded,label,collapse}) {
   const {t}=useI18n();const [query,setQuery]=useState('');
-  const filtered=players.filter(player=>player.id!==excluded&&`${player.number} ${player.firstName} ${player.lastName}`.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
-  return <View style={{gap:10}}>{label&&<Text style={s.title}>{label}</Text>}<Field label={t('common.search')} value={query} onChangeText={setQuery} autoCorrect={false}/>
+  const collapsed=Boolean(collapse)&&players.some(player=>player.id===selected);
+  const filtered=collapsed?players.filter(player=>player.id===selected):players.filter(player=>player.id!==excluded&&`${player.number} ${player.firstName} ${player.lastName}`.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
+  return <View style={{gap:10}}>{label&&<Text style={s.title}>{label}</Text>}{!collapsed&&<RevealField label={t('common.search')} value={query} onChangeText={setQuery} autoCorrect={false}/>}
     {!players.length&&<Text style={s.muted}>{t('match.noPlayers')}</Text>}
     <View style={{gap:8}}>{filtered.map(player=><Pressable key={player.id} accessibilityRole="button" accessibilityState={{selected:selected===player.id}}
-      onPress={()=>onSelect(player.id)} style={[local.player,selected===player.id&&local.selected]}>
+      onPress={()=>{Keyboard.dismiss();onSelect(collapsed?null:player.id);}} style={[local.player,selected===player.id&&local.selected]}>
       <Text style={local.shirt}>#{player.number}</Text><Text style={[s.text,{flex:1}]}>{[player.firstName,player.lastName].filter(Boolean).join(' ')}</Text>
       {selected===player.id&&<Text style={{color:colors.accent,fontSize:18}}>✓</Text>}</Pressable>)}</View>
   </View>;
@@ -88,9 +90,12 @@ export function MatchScreen({controller:c,onConnect}) {
   const {onField,bench}=useMemo(()=>splitFieldAndBench(team,match?.[side==='home'?'homeFieldPlayerIds':'awayFieldPlayerIds'],profile.fieldPlayers),[team,match,side,profile.fieldPlayers]);
   const period=Number(match?.currentPeriod||1);
   const inPrematch=match?.status==='PREMATCH'||match?.status==='SETUP';
+  // Tijdens de rust en na afloop is alleen die knop actief, niet ook nog de laatste periode.
+  const periodLive=!inPrematch&&!['HALF_TIME','FULL_TIME','POST_MATCH'].includes(match?.status);
   const elapsed=liveElapsedSeconds(snapshot,c.clockNow);
   const duration=periodDurationSecFor(profile,period,match?.periodDurationSec);
   const gameClock=sportClockSeconds(profile,elapsed,match?.periodDurationSec,period);
+  const clockText=seconds=>profile.timer==='down'?formatCountdown(seconds):formatClock(seconds);
   const running=!!snapshot?.timerRunning;
   const periodEnded=!!match&&profile.timer==='down'&&duration>0&&elapsed>=duration-1e-6;
   const breakLeft=computeBreakSeconds(snapshot,c.clockNow);
@@ -114,7 +119,7 @@ export function MatchScreen({controller:c,onConnect}) {
   const open=(value,teamSide)=>{
     if(teamSide)chooseSide(teamSide);else{setPlayer(null);setPlayerIn(null);}
     setSheet(value);
-    if(value==='clock'){setAdded(String(snapshot?.addedTimeMinutes||0));setClockError('');setClockDraft(profile.timer==='down'?formatCountdown(gameClock):formatClock(gameClock));}
+    if(value==='clock'){setAdded('');setClockError('');setClockDraft('');}
     if(value==='phase')setPhase(match?.status||'SETUP');
     if(value==='card')setCardColor(profile.cards.includes('YELLOW')?'YELLOW':profile.cards[0]||'YELLOW');
   };
@@ -148,10 +153,10 @@ export function MatchScreen({controller:c,onConnect}) {
   const statLabel=profile.stat?t(`stat.${profile.id}`):null;
   const periodButtons=match?[
     {id:'pre',label:t('live.prematch'),active:inPrematch,onPress:()=>askPhase('PREMATCH')},
-    ...Array.from({length:regularPeriodCount(profile,match)},(_,index)=>index+1).map(value=>({id:`p${value}`,label:periodShort(value),active:!inPrematch&&period===value,onPress:()=>askPeriod(value)})),
+    ...Array.from({length:regularPeriodCount(profile,match)},(_,index)=>index+1).map(value=>({id:`p${value}`,label:periodShort(value),active:periodLive&&period===value,onPress:()=>askPeriod(value)})),
     // In de verlenging: de huidige verlenging actief en een aparte knop voor de volgende.
     ...(!overtimeAvailable?[]:inOvertime?[
-      {id:`ot${period}`,label:periodShort(period),active:!inPrematch,onPress:()=>askPeriod(period)},
+      {id:`ot${period}`,label:periodShort(period),active:periodLive,onPress:()=>askPeriod(period)},
       ...(nextOvertime>period?[{id:'ot-next',label:periodShort(nextOvertime),onPress:()=>askPeriod(nextOvertime)}]:[]),
     ]:[{id:'ot',label:t('live.overtime'),onPress:()=>askPeriod(nextOvertime)}]),
     {id:'pause',label:t('live.pause'),active:match.status==='HALF_TIME',onPress:()=>askPhase('HALF_TIME')},
@@ -290,34 +295,38 @@ export function MatchScreen({controller:c,onConnect}) {
         <ConfirmButton label={t('match.activate')} title={t('match.activate')} message={t('match.activateBody')} confirmLabel={t('common.confirm')} cancelLabel={t('common.cancel')} variant="primary"
           disabled={!c.canMutate||value.id===match?.id} onConfirm={()=>command({type:'match:setActive',matchId:value.id})}/></Card>)}
     </Sheet>
-    <Sheet visible={sheet==='goal'} title={t('match.scorer')} subtitle={`${teamName(side)} · ${t('match.goalHint')}`} closeLabel={t('common.cancel')} onClose={()=>!c.busy&&closeGoal(false)}>
+    <Sheet visible={sheet==='goal'} title={t('match.scorer')} subtitle={`${teamName(side)} · ${t('match.goalHint')}`} closeLabel={t('common.cancel')} onClose={()=>!c.busy&&closeGoal(false)}
+      footer={<>
+        <Button label={t('match.confirmGoal')} disabled={!canOperate||!player} loading={c.busy} onPress={()=>command({type:'goal:trigger',side,scorerId:player},{allowStale:true})}/>
+        <Button label={t('match.withoutScorer')} variant="secondary" disabled={!canOperate||c.busy} onPress={()=>command({type:'goal:trigger',side},{allowStale:true})}/>
+      </>}>
       <PlayerPicker players={onField.length?onField:players} selected={player} onSelect={setPlayer}/>
-      <Button label={t('match.confirmGoal')} disabled={!canOperate||!player} loading={c.busy} onPress={()=>command({type:'goal:trigger',side,scorerId:player},{allowStale:true})}/>
-      <Button label={t('match.withoutScorer')} variant="secondary" disabled={!canOperate} onPress={()=>command({type:'goal:trigger',side},{allowStale:true})}/>
     </Sheet>
-    <Sheet visible={sheet==='card'} title={t('match.card')} closeLabel={t('common.close')} onClose={()=>setSheet(null)}>
+    <Sheet visible={sheet==='card'} title={t('match.card')} closeLabel={t('common.close')} onClose={()=>setSheet(null)}
+      footer={<>
+        <View style={s.row}>{profile.cards.map(value=><Chip key={value} selected={cardColor===value} onPress={()=>setCardColor(value)} label={t(CARD_LABELS[value])}/>)}</View>
+        <Button label={t('match.confirmCard')} disabled={disabled||!player||!profile.cards.includes(cardColor)} loading={c.busy} onPress={()=>command({type:'card:trigger',teamId:team.id,playerId:player,color:cardColor})}/>
+      </>}>
       {sideSelector}<PlayerPicker players={players} selected={player} onSelect={setPlayer}/>
-      <View style={s.row}>{profile.cards.map(value=><Chip key={value} selected={cardColor===value} onPress={()=>setCardColor(value)} label={t(CARD_LABELS[value])}/>)}</View>
-      <Button label={t('match.confirmCard')} disabled={disabled||!player||!profile.cards.includes(cardColor)} loading={c.busy} onPress={()=>command({type:'card:trigger',teamId:team.id,playerId:player,color:cardColor})}/>
     </Sheet>
-    <Sheet visible={sheet==='sub'} title={t('match.sub')} closeLabel={t('common.close')} onClose={()=>setSheet(null)}>
+    <Sheet visible={sheet==='sub'} title={t('match.sub')} closeLabel={t('common.close')} onClose={()=>setSheet(null)}
+      footer={<Button label={t('match.confirmSub')} disabled={disabled||!player||!playerIn||player===playerIn} loading={c.busy} onPress={()=>command({type:'sub:trigger',teamId:team.id,playerOutId:player,playerInId:playerIn})}/>}>
       {sideSelector}
       <Text style={s.muted}>{t('match.subHint')}</Text>
-      <PlayerPicker players={onField} selected={player} excluded={playerIn} onSelect={setPlayer} label={t('match.playerOut')}/>
+      <PlayerPicker players={onField} selected={player} excluded={playerIn} onSelect={setPlayer} label={t('match.playerOut')} collapse/>
       {!onField.length&&<Text style={s.muted}>{t('match.noOnField')}</Text>}
-      <PlayerPicker players={bench} selected={playerIn} excluded={player} onSelect={setPlayerIn} label={t('match.playerIn')}/>
+      <PlayerPicker players={bench} selected={playerIn} excluded={player} onSelect={setPlayerIn} label={t('match.playerIn')} collapse/>
       {!bench.length&&<Text style={s.muted}>{t('match.noBench')}</Text>}
-      <Button label={t('match.confirmSub')} disabled={disabled||!player||!playerIn||player===playerIn} loading={c.busy} onPress={()=>command({type:'sub:trigger',teamId:team.id,playerOutId:player,playerInId:playerIn})}/>
     </Sheet>
     <Sheet visible={sheet==='clock'} title={t('match.advanced')} subtitle={match?`${periodName(period)} · ${formatSportClock(profile,gameClock)}`:undefined} closeLabel={t('common.close')} onClose={()=>setSheet(null)}>
       <Field label={t('clock.set')} placeholder={t('clock.setHint')} value={clockDraft} onChangeText={value=>{setClockDraft(value);setClockError('');}} error={clockError||undefined}
-        keyboardType="numbers-and-punctuation" autoCorrect={false} maxLength={6}/>
-      <Button label={t('clock.apply')} disabled={disabled||!clockDraft.trim()} onPress={applyClock}/>
+        keyboardType="number-pad" autoCorrect={false} maxLength={6}/>
+      <Button label={parseClockInput(clockDraft)==null?t('clock.apply'):`${t('clock.apply')} · ${clockText(parseClockInput(clockDraft))}`} disabled={disabled||!clockDraft.trim()} onPress={applyClock}/>
       <Text style={s.title}>{t('clock.adjust')}</Text>
       <Text style={s.muted}>{t('clock.adjustHint')}</Text>
       <View style={local.stepGrid}>{CLOCK_STEPS.map(step=><Button key={step} label={stepLabel(step)} variant="secondary" disabled={disabled} style={local.clockStep}
         onPress={()=>c.sendCommand({type:'timer:adjust',deltaSec:clockAdjustDelta(profile,step)})}/>)}</View>
-      {profile.injuryTime&&<><Field label={t('match.added')} value={added} onChangeText={setAdded} keyboardType="number-pad" maxLength={2}/>
+      {profile.injuryTime&&<><RevealField label={t('match.added')} value={added} placeholder={String(snapshot?.addedTimeMinutes||0)} onChangeText={setAdded} keyboardType="number-pad" maxLength={2}/>
         <Button label={t('common.save')} disabled={disabled||!/^\d{1,2}$/.test(added)||Number(added)>30} onPress={()=>command({type:'timer:setAddedTime',minutes:Number(added)})}/></>}
       <ConfirmButton label={t('match.resetClock')} title={t('match.resetClock')} message={t('match.resetBody')} cancelLabel={t('common.cancel')} confirmLabel={t('common.confirm')} disabled={disabled}
         onConfirm={()=>command({type:'timer:set',seconds:periodStartElapsedSec(profile,match,period)})}/>

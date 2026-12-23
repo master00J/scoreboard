@@ -173,6 +173,7 @@ SPDX-licentie-identifiers waar bekend; vul ontbrekende velden aan bij upgrades.
 | `@expo/sdk-runtime-versions` | 1.0.0 | MIT |
 | `@expo/spawn-async` | 1.7.2 | MIT |
 | `@expo/sudo-prompt` | 9.3.2 | MIT |
+| `@expo/vector-icons` | 15.1.1 | MIT |
 | `@expo/ws-tunnel` | 1.0.6 | MIT |
 | `@expo/xcpretty` | 4.4.3 | BSD-3-Clause |
 | `@expo/xcpretty/@babel/code-frame` | 7.29.0 | MIT |
@@ -320,6 +321,7 @@ SPDX-licentie-identifiers waar bekend; vul ontbrekende velden aan bij upgrades.
 | `expo-camera` | 17.0.10 | MIT |
 | `expo-modules-autolinking` | 3.0.25 | MIT |
 | `expo-modules-core` | 3.0.30 | MIT |
+| `expo-secure-store` | 15.0.8 | MIT |
 | `expo-server` | 1.0.6 | MIT |
 | `expo-status-bar` | 3.0.9 | MIT |
 | `expo/@expo/cli` | 54.0.24 | MIT |
@@ -336,7 +338,6 @@ SPDX-licentie-identifiers waar bekend; vul ontbrekende velden aan bij upgrades.
 | `expo/@expo/metro-config/@babel/code-frame` | 7.29.0 | MIT |
 | `expo/@expo/osascript` | 2.4.3 | MIT |
 | `expo/@expo/plist` | 0.4.8 | MIT |
-| `expo/@expo/vector-icons` | 15.1.1 | MIT |
 | `expo/@react-native/normalize-colors` | 0.81.5 | MIT |
 | `expo/@urql/core` | 5.2.0 | MIT |
 | `expo/@urql/exchange-retry` | 1.3.2 | MIT |
@@ -558,6 +559,7 @@ SPDX-licentie-identifiers waar bekend; vul ontbrekende velden aan bij upgrades.
 | `react-is` | 18.3.1 | MIT |
 | `react-native` | 0.81.5 | MIT |
 | `react-native-is-edge-to-edge` | 1.3.1 | MIT |
+| `react-native-safe-area-context` | 5.6.2 | MIT |
 | `react-native/@react-native/normalize-colors` | 0.81.5 | MIT |
 | `react-native/@react-native/virtualized-lists` | 0.81.5 | MIT |
 | `react-native/brace-expansion` | 1.1.14 | MIT |
@@ -679,4 +681,4 @@ SPDX-licentie-identifiers waar bekend; vul ontbrekende velden aan bij upgrades.
 | `yargs-parser` | 21.1.1 | ISC |
 | `yocto-queue` | 0.1.0 | MIT |
 
-_Totaal: 673 packages._
+_Totaal: 675 packages._

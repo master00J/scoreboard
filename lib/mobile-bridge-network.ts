@@ -37,7 +37,13 @@ export const LOOPBACK = "127.0.0.1";
 
 type OsNetworkEntry = { address: string; netmask: string; family: string | number; internal: boolean };
 
+/** Een VPN geeft deze pc een extra adres dat telefoons op de wifi van het stadion niet bereiken. */
+export function isVpnAdapter(name: string): boolean {
+  return /tailscale|zerotier|wireguard|nordlynx|hamachi|vpn/i.test(name);
+}
+
 export function isLikelyVirtualAdapter(name: string): boolean {
+  if (isVpnAdapter(name)) return true;
   return /bluetooth|docker|hyper-v|loopback|npcap|tap|virtual|vmware|vethernet|wsl/i.test(name);
 }
 
@@ -85,7 +91,7 @@ export function normalizeBridgeNetworkChoice(raw: unknown): BridgeNetworkChoice 
 
 /** Het LAN van deze pc: de kaart van de standaardroute, anders de eerste echte kaart met een LAN-adres. */
 function automaticAdapter(adapters: NetworkAdapter[], routeAddress: string | null): NetworkAdapter | null {
-  const viaRoute = routeAddress ? adapters.find((a) => a.address === routeAddress) : undefined;
+  const viaRoute = routeAddress ? adapters.find((a) => a.address === routeAddress && !isVpnAdapter(a.name)) : undefined;
   return (
     viaRoute ??
     adapters.find((a) => !a.virtual && isPrivateIpv4(a.address)) ??
@@ -133,14 +139,24 @@ export function initialBridgeNetworkChoice(
   bridgeUsedBefore: boolean,
 ): BridgeNetworkChoice {
   if (!bridgeUsedBefore) return { mode: "auto" };
-  const candidates = new Set(adapters.filter((a) => !a.virtual || a.address === routeAddress).map((a) => a.address));
+  const candidates = new Set(
+    adapters.filter((a) => !a.virtual || (a.address === routeAddress && !isVpnAdapter(a.name))).map((a) => a.address),
+  );
   return candidates.size > 1 ? { mode: "all", fromUpgrade: true } : { mode: "auto" };
 }
 
-/** Adressen die de telefoon kan gebruiken: het gekozen adres, of bij alle netwerken elke kaart (echte eerst). */
-export function bridgeAddresses(bind: BridgeBind, adapters: NetworkAdapter[]): string[] {
+/**
+ * Adressen die de telefoon kan gebruiken: het gekozen adres, of bij alle netwerken elke kaart. Het
+ * eerste komt in de QR-code: dat is het netwerk van deze pc, dan de andere echte kaarten, dan de rest.
+ */
+export function bridgeAddresses(bind: BridgeBind, adapters: NetworkAdapter[], routeAddress: string | null): string[] {
   if (bind.host !== ALL_INTERFACES) return [bind.host];
-  const ordered = [...adapters.filter((a) => !a.virtual), ...adapters.filter((a) => a.virtual)].map((a) => a.address);
+  const main = automaticAdapter(adapters, routeAddress);
+  const ordered = [
+    ...(main ? [main] : []),
+    ...adapters.filter((a) => !a.virtual),
+    ...adapters.filter((a) => a.virtual),
+  ].map((a) => a.address);
   return ordered.length > 0 ? [...new Set(ordered)] : [LOOPBACK];
 }
 

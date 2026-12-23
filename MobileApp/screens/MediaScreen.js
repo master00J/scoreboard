@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Text, View } from 'react-native';
-import { Button, Card, EmptyState, Field, Sheet, sharedStyles as s } from '../components/ui';
+import { Keyboard, Text, View } from 'react-native';
+import { Button, Card, EmptyState, Field, RevealField, Sheet, sharedStyles as s } from '../components/ui';
 import { createBridgeApi } from '../lib/bridgeApi';
 import { useI18n } from '../lib/i18n';
+import { displayModeCommand, isLibraryMedia, liveDisplayMode } from '../lib/match-state';
 import { colors } from '../lib/theme';
 
 const BUDGETS = ['prematchSeconds', 'matchFirstHalfSeconds', 'halftimeSeconds', 'matchSecondHalfSeconds', 'postmatchSeconds'];
 const seconds = (value) => typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0;
 
-export function MediaScreen({ canCall, canMutate, isCloud, baseUrl, sessionToken, callBridge, sendCommand, onStatus }) {
+export function MediaScreen({ canCall, canMutate, isCloud, baseUrl, sessionToken, callBridge, sendCommand, snapshot, onStatus }) {
   const { t } = useI18n();
   const copy = useRef(t); copy.current = t;
   const status = useRef(onStatus); status.current = onStatus;
@@ -28,7 +29,7 @@ export function MediaScreen({ canCall, canMutate, isCloud, baseUrl, sessionToken
     const api = apiFor(signal);
     const r = await Promise.all([api.get('/sponsors'), api.get('/media'), api.get('/playlists')]);
     if (r.some((response) => !response.ok || !Array.isArray(response.data))) throw new Error('load');
-    return { sponsors: r[0].data, media: r[1].data.filter((item) => item.active), playlists: r[2].data };
+    return { sponsors: r[0].data, media: r[1].data.filter(isLibraryMedia), playlists: r[2].data };
   }, [apiFor]);
   const reload = useCallback(async () => {
     if (!canCall || isCloud || operation.current.locked) return;
@@ -99,11 +100,13 @@ export function MediaScreen({ canCall, canMutate, isCloud, baseUrl, sessionToken
     if (await patchSponsor(editingSponsor.id, patch)) { setEditingSponsor(null); return true; }
     return false;
   }
-  async function play(mediaId, mode) {
-    if (disabled || !mediaId || operation.current.locked) return false;
+  /** Eén clip op het stadionscherm; daarna keert het scherm vanzelf terug, net als "media snel tonen" op de pc. */
+  const play = (mediaId) => mediaId ? show(displayModeCommand('SPONSOR', { activeMediaId: mediaId })) : false;
+  async function show(command) {
+    if (disabled || operation.current.locked) return false;
     operation.current.locked = true;
     const generation = operation.current.id; setBusy(true);
-    try { return await sendCommand({ type: 'display:setMode', mode, meta: { activeMediaId: mediaId } }) === true; }
+    try { return await sendCommand(command) === true; }
     catch { if (generation === operation.current.id) onStatus?.(t('media.playError'), 'error'); return false; }
     finally { if (generation === operation.current.id) { operation.current.locked = false; setBusy(false); } }
   }
@@ -116,6 +119,26 @@ export function MediaScreen({ canCall, canMutate, isCloud, baseUrl, sessionToken
       <Button label={t('media.refresh')} variant="secondary" onPress={reload} loading={busy}/>
       {!canMutate && <Text style={s.muted}>{t('media.viewer')}</Text>}
       {loadError && <Text accessibilityLiveRegion="polite" style={{ color: colors.danger }}>{t('media.loadError')}</Text>}
+      {snapshot?.mode === 'SPONSOR' && !!snapshot.activeMediaId && <Button label={t('display.returnMatch')} disabled={disabled} onPress={() => show(displayModeCommand(liveDisplayMode(snapshot)))}/>}
+    </Card>
+    <Card title={t('media.library')} subtitle={t('media.uploadHint')}>
+      <RevealField label={t('media.search')} value={query} onChangeText={setQuery} autoCapitalize="none" autoCorrect={false}/>
+      {!visibleMedia.length && !busy && <Text style={s.muted}>{t('media.noMedia')}</Text>}
+      {visibleMedia.map((item) => <View key={item.id} style={s.item}>
+        <Text style={s.text}>{item.title || item.id}</Text>
+        <View style={s.row}>
+          {['VIDEO', 'IMAGE', 'AUDIO'].includes(item.type) && <Text style={[s.muted, { flex: 1 }]}>{t('media.' + item.type)}</Text>}
+          <Button label={t('media.play')} accessibilityLabel={t('media.play') + ' · ' + (item.title || item.id)} variant="secondary" disabled={disabled} onPress={() => { Keyboard.dismiss(); void play(item.id); }}/>
+        </View>
+      </View>)}
+    </Card>
+    <Card title={t('media.playlists')}>
+      {!data.playlists.length && !busy && <Text style={s.muted}>{t('media.noPlaylists')}</Text>}
+      {data.playlists.map((playlist) => <View key={playlist.id} style={s.item}>
+        <Text style={s.title}>{playlist.name || playlist.slot}</Text>
+        {!playlist.items?.length && <Text style={s.muted}>{t('media.noItems')}</Text>}
+        {(playlist.items ?? []).map((item) => <Button key={item.id} label={item.media?.title || t('media.inactiveItem')} variant="secondary" disabled={disabled || !item.mediaId || !item.media || !item.media.active} onPress={() => play(item.mediaId)}/>)}
+      </View>)}
     </Card>
     <Card title={t('media.sponsors', { count: data.sponsors.length })}>
       {!data.sponsors.length && !busy && <Text style={s.muted}>{t('media.noSponsors')}</Text>}
@@ -126,25 +149,6 @@ export function MediaScreen({ canCall, canMutate, isCloud, baseUrl, sessionToken
           <Button label={t('media.budgets')} variant="secondary" disabled={busy} onPress={() => editBudgets(sponsor)}/>
           <Button label={t('media.' + (sponsor.active ? 'deactivate' : 'activate'))} variant="secondary" disabled={disabled} onPress={() => patchSponsor(sponsor.id, { active: !sponsor.active })}/>
         </View>
-      </View>)}
-    </Card>
-    <Card title={t('media.library')} subtitle={t('media.uploadHint')}>
-      <Field label={t('media.search')} value={query} onChangeText={setQuery} autoCapitalize="none" autoCorrect={false}/>
-      {!visibleMedia.length && !busy && <Text style={s.muted}>{t('media.noMedia')}</Text>}
-      {visibleMedia.map((item) => <View key={item.id} style={s.item}>
-        <Text style={s.text}>{item.title || item.id}</Text>
-        <View style={s.row}>
-          {['VIDEO', 'IMAGE', 'AUDIO'].includes(item.type) && <Text style={[s.muted, { flex: 1 }]}>{t('media.' + item.type)}</Text>}
-          <Button label={t('media.play')} accessibilityLabel={t('media.play') + ' · ' + (item.title || item.id)} variant="secondary" disabled={disabled} onPress={() => play(item.id, 'SPONSOR')}/>
-        </View>
-      </View>)}
-    </Card>
-    <Card title={t('media.playlists')}>
-      {!data.playlists.length && !busy && <Text style={s.muted}>{t('media.noPlaylists')}</Text>}
-      {data.playlists.map((playlist) => <View key={playlist.id} style={s.item}>
-        <Text style={s.title}>{playlist.name || playlist.slot}</Text>
-        {!playlist.items?.length && <Text style={s.muted}>{t('media.noItems')}</Text>}
-        {(playlist.items ?? []).map((item) => <Button key={item.id} label={item.media?.title || t('media.inactiveItem')} variant="secondary" disabled={disabled || !item.mediaId || !item.media || !item.media.active} onPress={() => play(item.mediaId, 'CUSTOM')}/>)}
       </View>)}
     </Card>
     <Sheet visible={!!editingSponsor} title={t('media.budgetTitle', { name: editingSponsor?.name ?? '' })} subtitle={t('media.budgetHint')} closeLabel={t('media.cancel')} onClose={() => !busy && setEditingSponsor(null)}>

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyCommandToMatch, basketballLateTimeoutBlocked, basketballLateTimeoutCounts, clockAdjustDelta, clockSetSeconds, cloudMatchesFromState, computeBreakSeconds, computeElapsedSeconds, computePenaltySeconds, computeShotClockSeconds, computeTimeoutSeconds, describePeriod, extractMatchId, formatClock, formatCountdown, formatShotClock, formatSportClock, hasStoredCredentials, liveElapsedSeconds, maxPeriodForMatch, mergeLiveMatch, nextOvertimePeriod, normalizeSnapshot, parseClockInput, periodDurationSecFor, periodStartElapsedSec, readCloudState, regularPeriodCount, splitFieldAndBench, sportClockSeconds, sportProfile, timeoutDurationSecForMatch, timeoutLimitForMatch } from "../lib/match-state.js";
+import { applyCommandToMatch, basketballLateTimeoutBlocked, basketballLateTimeoutCounts, clockAdjustDelta, clockSetSeconds, cloudMatchesFromState, computeBreakSeconds, computeElapsedSeconds, computePenaltySeconds, computeShotClockSeconds, computeTimeoutSeconds, describePeriod, displayModeCommand, extractMatchId, formatClock, formatCountdown, formatShotClock, formatSportClock, hasStoredCredentials, isLibraryMedia, liveDisplayMode, liveElapsedSeconds, maxPeriodForMatch, mergeLiveMatch, nextOvertimePeriod, normalizeSnapshot, parseClockInput, periodDurationSecFor, periodStartElapsedSec, readCloudState, regularPeriodCount, splitFieldAndBench, sportClockSeconds, sportProfile, timeoutDurationSecForMatch, timeoutLimitForMatch } from "../lib/match-state.js";
 
 test("repeated cloud telemetry samples keep their timer and freshness anchors", () => {
   const raw = { matchId: "match-a", timerElapsedAtMs: 9_000_000, timerElapsedSec: 60, timerRunning: true, shotClockRemainingSec: 24, shotClockRunning: true };
@@ -250,4 +250,31 @@ test("sport profiles mirror the desktop rules for extras per sport", () => {
   assert.equal(sportProfile("FUTSAL").timeoutLimitForPeriod(1), 1);
   assert.equal(sportProfile("FOOTBALL").injuryTime, true);
   assert.equal(Object.isFrozen(basketball), true);
+});
+
+test("choosing the scoreboard with or without sponsors sticks, like on the desktop", () => {
+  assert.deepEqual(displayModeCommand("MATCH"), { type: "display:setMode", mode: "MATCH", meta: { persistSponsorPreference: true } });
+  assert.deepEqual(displayModeCommand("SPONSOR_ROTATION").meta, { persistSponsorPreference: true });
+  assert.deepEqual(displayModeCommand("IDLE"), { type: "display:setMode", mode: "IDLE" });
+  assert.deepEqual(displayModeCommand("PLAYER_INTRO", { activePlayerId: "p1" }).meta, { activePlayerId: "p1" });
+});
+
+test("the player introduction returns to the screen the club had, sponsors included", () => {
+  assert.equal(liveDisplayMode({ preferSponsorRotation: true }), "SPONSOR_ROTATION");
+  assert.equal(liveDisplayMode({ preferSponsorRotation: false }), "MATCH");
+  assert.equal(liveDisplayMode({}), "SPONSOR_ROTATION");
+});
+
+test("a clock time can be typed with digits only", () => {
+  assert.equal(parseClockInput("4450"), 2690);
+  assert.equal(parseClockInput("730"), 450);
+  assert.equal(parseClockInput("10500"), 6300);
+  assert.equal(parseClockInput("0"), 0);
+  for (const value of ["475", "4475", "123456"]) assert.equal(parseClockInput(value), null);
+});
+
+test("the media list leaves out goal videos and inactive clips, like the desktop", () => {
+  assert.equal(isLibraryMedia({ active: true }), true);
+  assert.equal(isLibraryMedia({ active: true, hideFromLibrary: true }), false);
+  assert.equal(isLibraryMedia({ active: false }), false);
 });

@@ -1290,15 +1290,15 @@ function bridgeNetworkChoice(adapters: NetworkAdapter[], route: string | null, b
 
 async function currentBridgeBind(
   bridgeUsedBefore = true,
-): Promise<BridgeBind & { adapters: NetworkAdapter[]; choice: BridgeNetworkChoice }> {
+): Promise<BridgeBind & { adapters: NetworkAdapter[]; choice: BridgeNetworkChoice; route: string | null }> {
   const adapters = currentNetworkAdapters();
   const route = await defaultRouteAddress();
   const choice = bridgeNetworkChoice(adapters, route, bridgeUsedBefore);
-  return { ...resolveBridgeBind(choice, adapters, route), adapters, choice };
+  return { ...resolveBridgeBind(choice, adapters, route), adapters, choice, route };
 }
 
 async function bridgeNetworkInfo(): Promise<BridgeNetworkInfo & { addresses: string[] }> {
-  const { adapters, choice, ...resolved } = await currentBridgeBind();
+  const { adapters, choice, route, ...resolved } = await currentBridgeBind();
   // Toon waar de bridge echt luistert; dat kan tot tien seconden achterlopen op het netwerk.
   const listening = mobileBridge?.bindHost;
   const bind: BridgeBind =
@@ -1313,7 +1313,7 @@ async function bridgeNetworkInfo(): Promise<BridgeNetworkInfo & { addresses: str
     choice,
     bind,
     options: adapters.map((a) => ({ name: a.name, address: a.address, virtual: a.virtual })),
-    addresses: bridgeAddresses(bind, adapters),
+    addresses: bridgeAddresses(bind, adapters, route),
   };
 }
 
