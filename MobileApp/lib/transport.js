@@ -104,6 +104,8 @@ export async function callBridge(baseUrl, sessionToken, path, method = "GET", bo
       method,
       headers: {
         "Content-Type": "application/json",
+        // Anders geeft Android een bewaard antwoord zodra de telefoonklok terugspringt: de stand bevriest dan ongemerkt.
+        "Cache-Control": "no-store",
         ...(sessionToken ? { Authorization: `Bearer ${sessionToken}` } : {}),
       },
       body: body === undefined ? undefined : JSON.stringify(body),

@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Button, Card, Chip, ConfirmButton, EmptyState, Field, RevealField, Sheet, sharedStyles as s } from '../components/ui';
+import { Keyboard, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Button, Card, Chip, ConfirmButton, EmptyState, Field, Icon, IconButton, PlayerGrid, RevealField, Segments, Sheet, Tile, sharedStyles as s } from '../components/ui';
+import { ShootoutCard, ShootoutStartSheet } from '../components/ShootoutCard';
+import { UndoSheet } from '../components/UndoSheet';
+import { parseShootout, shootoutStartCommands, sportSupportsShootout } from '../lib/shootout';
 import { colors } from '../lib/theme';
 import { useI18n } from '../lib/i18n';
 import {
@@ -13,8 +16,13 @@ import {
 
 const PHASES=['SETUP','PREMATCH','FIRST_HALF','HALF_TIME','SECOND_HALF','EXTRA_TIME','FULL_TIME','POST_MATCH'];
 const SIDES=['home','away'];
+const SEARCH_FROM=14;
+const ADDED_MINUTES=[1,2,3,4,5,6,7,8];
+const GOAL_ICONS={FOOTBALL:'soccer',FUTSAL:'soccer',HOCKEY:'hockey-sticks'};
+const CARD_COLORS={GREEN:'#3ddc84',YELLOW:'#ffd23f',RED:'#ff4d5a'};
 const CARD_LABELS={GREEN:'match.green',YELLOW:'match.yellow',RED:'match.red'};
 const CLOCK_STEPS=[-60,-10,-1,1,10,60];
+const DISPLAY_MODES=new Set(['MATCH','SPONSOR_ROTATION','IDLE','HALFTIME','FULLTIME','TEAM_INTRO','PLAYER_INTRO','BLACKOUT','SPONSOR','CUSTOM','GOAL','GOAL_INTRO_VIDEO','GOAL_PLAYER_VIDEO','SUBSTITUTION','CARD']);
 const stepLabel=step=>`${step>0?'+':'−'}${Math.abs(step)>=60?`${Math.abs(step)/60} min`:`${Math.abs(step)} s`}`;
 
 /** Tijd voor een lopende klok, met eigen cadans (tienden) en nooit verder dan de laatste geldige desktopmeting. */
@@ -49,25 +57,26 @@ function Counter({label,name,value,max,onAdjust,disabled,highlight,tag}) {
     <StepButton label="+" accessibilityLabel={`${name||label} +1`} disabled={disabled||(max!=null&&value>=max)} onPress={()=>onAdjust(1)}/>
   </View>;
 }
-function PeriodButton({label,active,disabled,onPress}) {
+function PeriodButton({label,active,disabled,onPress,basis}) {
   return <Pressable accessibilityRole="button" accessibilityState={{selected:!!active,disabled:!!disabled}} disabled={disabled} onPress={onPress}
-    style={({pressed})=>[local.period,active&&local.periodActive,disabled&&local.disabled,pressed&&!disabled&&{opacity:.7}]}>
+    style={({pressed})=>[local.period,{flexBasis:basis},active&&local.periodActive,disabled&&local.disabled,pressed&&!disabled&&{opacity:.7}]}>
     <Text style={[local.periodText,active&&{color:colors.bg}]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{label}</Text></Pressable>;
 }
 /** `collapse`: na een keuze blijft alleen die speler staan, zodat de volgende lijst meteen in beeld komt. */
 function PlayerPicker({players,selected,onSelect,excluded,label,collapse}) {
   const {t}=useI18n();const [query,setQuery]=useState('');
   const collapsed=Boolean(collapse)&&players.some(player=>player.id===selected);
-  const filtered=collapsed?players.filter(player=>player.id===selected):players.filter(player=>player.id!==excluded&&`${player.number} ${player.firstName} ${player.lastName}`.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
-  return <View style={{gap:10}}>{label&&<Text style={s.title}>{label}</Text>}{!collapsed&&<RevealField label={t('common.search')} value={query} onChangeText={setQuery} autoCorrect={false}/>}
+  // Zoeken is pas nuttig als de lijst niet in één oogopslag past.
+  const searchable=!collapsed&&players.length>SEARCH_FROM;
+  const wanted=searchable?query.toLocaleLowerCase():'';
+  const filtered=collapsed?players.filter(player=>player.id===selected):players.filter(player=>player.id!==excluded&&`${player.number} ${player.firstName} ${player.lastName}`.toLocaleLowerCase().includes(wanted));
+  return <View style={{gap:10}}>{label&&<Text style={s.title}>{label}</Text>}{searchable&&<RevealField label={t('common.search')} value={query} onChangeText={setQuery} autoCorrect={false}/>}
     {!players.length&&<Text style={s.muted}>{t('match.noPlayers')}</Text>}
-    <View style={{gap:8}}>{filtered.map(player=><Pressable key={player.id} accessibilityRole="button" accessibilityState={{selected:selected===player.id}}
-      onPress={()=>{Keyboard.dismiss();onSelect(collapsed?null:player.id);}} style={[local.player,selected===player.id&&local.selected]}>
-      <Text style={local.shirt}>#{player.number}</Text><Text style={[s.text,{flex:1}]}>{[player.firstName,player.lastName].filter(Boolean).join(' ')}</Text>
-      {selected===player.id&&<Text style={{color:colors.accent,fontSize:18}}>✓</Text>}</Pressable>)}</View>
+    <PlayerGrid players={filtered} selected={selected} onSelect={id=>{Keyboard.dismiss();onSelect(collapsed?null:id);}}/>
   </View>;
 }
-export function MatchScreen({controller:c,onConnect}) {
+export function MatchScreen({controller:c,onConnect,onDisplay}) {
+  const narrow=useWindowDimensions().width<360;
   const {t}=useI18n();const match=c.activeMatchDetails;const snapshot=c.snapshot;
   const profile=sportProfile(match?.sport);
   const [sheet,setSheet]=useState(null),[side,setSide]=useState('home'),[player,setPlayer]=useState(null),[playerIn,setPlayerIn]=useState(null);
@@ -117,16 +126,18 @@ export function MatchScreen({controller:c,onConnect}) {
   };
   const chooseSide=value=>{setSide(value);setPlayer(null);setPlayerIn(null);};
   const open=(value,teamSide)=>{
-    if(teamSide)chooseSide(teamSide);else{setPlayer(null);setPlayerIn(null);}
+    // Zonder ploeg altijd met thuis beginnen, niet met de ploeg van de vorige actie.
+    chooseSide(teamSide||'home');
     setSheet(value);
-    if(value==='clock'){setAdded('');setClockError('');setClockDraft('');}
+    if(value==='added')setAdded('');
+    if(value==='clock'){setClockError('');setClockDraft('');}
     if(value==='phase')setPhase(match?.status||'SETUP');
     if(value==='card')setCardColor(profile.cards.includes('YELLOW')?'YELLOW':profile.cards[0]||'YELLOW');
   };
   const teamName=teamSide=>match?.[`${teamSide}Team`]?.name||t(`common.${teamSide}`);
   const canOperate=c.canCall&&c.role==='operator'&&!!match;
   const disabled=!canOperate||!c.canMutate;
-  const sideSelector=<View style={s.row}>{SIDES.map(value=><Chip key={value} label={teamName(value)} selected={side===value} onPress={()=>chooseSide(value)}/>)}</View>;
+  const sideSelector=<Segments value={side} onChange={chooseSide} items={SIDES.map(id=>({id,label:teamName(id)}))}/>;
   const periodName=value=>{
     const d=describePeriod(profile,value);
     if(d.kind==='overtime')return d.numbered?t('period.overtimeN',{n:d.index}):t('period.overtime');
@@ -151,15 +162,39 @@ export function MatchScreen({controller:c,onConnect}) {
   };
   const clockColor=running?colors.success:periodEnded?colors.danger:colors.warning;
   const statLabel=profile.stat?t(`stat.${profile.id}`):null;
+  // Voor klok en periode telt wat er nu bezig is: voorbeschouwing, een periode, de rust of het einde.
+  const phaseLabel=!match?'':periodLive?periodName(period):t(`status.${match.status||'SETUP'}`);
+  const halves=regularPeriodCount(profile,match||{})===2;
+  const breakButton=match&&{id:'pause',label:halves?t('status.HALF_TIME'):t('live.pause'),active:match.status==='HALF_TIME',onPress:()=>askPhase('HALF_TIME')};
+  const allPlayers=useMemo(()=>[...onField,...players.filter(value=>!onField.includes(value))],[onField,players]);
+  const displayMode=snapshot?.safeMode?t('display.safeMode'):DISPLAY_MODES.has(snapshot?.mode)?t(`display.mode${snapshot.mode}`):t('display.unknown');
+  // De cloud kent geen strafschoppen; daar blijft dit weg in plaats van een fout te geven.
+  const shootout=c.isCloud?null:parseShootout(match?.shootoutJson);
+  const canShootout=!c.isCloud&&!shootout&&sportSupportsShootout(profile.id);
+  const startShootout=async(firstSide,rounds)=>{
+    for(const step of shootoutStartCommands({status:match.status,displayMode:snapshot?.mode,firstSide,rounds}))if(!await c.sendCommand(step))break;
+    setSheet(null);
+  };
+  const actions=[
+    ['sub','live.sub','swap-vertical'],
+    ...(profile.cards.length?[['card','match.card','cards']]:[]),
+    ...(profile.injuryTime?[['added','live.addedShort','timer-plus-outline']]:[]),
+    ...(profile.timer!=='none'?[['clock','live.clock','timer-cog-outline']]:[]),
+    ['score','live.score','plus-minus-variant'],
+    ['phase','live.phase','timeline-clock-outline'],
+    ...(canShootout?[profile.id==='HOCKEY'?['shootout','live.shootoutHockey','hockey-sticks']:['shootout','live.shootout','soccer']]:[]),
+    ...(Array.isArray(match?.events)?[['undo','live.undo','undo']]:[]),
+  ];
+  const actionBasis=actions.length===4||actions.length>6?'22%':'30%';
   const periodButtons=match?[
     {id:'pre',label:t('live.prematch'),active:inPrematch,onPress:()=>askPhase('PREMATCH')},
-    ...Array.from({length:regularPeriodCount(profile,match)},(_,index)=>index+1).map(value=>({id:`p${value}`,label:periodShort(value),active:periodLive&&period===value,onPress:()=>askPeriod(value)})),
+    ...Array.from({length:regularPeriodCount(profile,match)},(_,index)=>index+1).map(value=>({id:`p${value}`,label:periodShort(value),active:periodLive&&period===value,onPress:()=>askPeriod(value)})).flatMap((item,index)=>halves&&index===0?[item,breakButton]:[item]),
     // In de verlenging: de huidige verlenging actief en een aparte knop voor de volgende.
     ...(!overtimeAvailable?[]:inOvertime?[
       {id:`ot${period}`,label:periodShort(period),active:periodLive,onPress:()=>askPeriod(period)},
       ...(nextOvertime>period?[{id:'ot-next',label:periodShort(nextOvertime),onPress:()=>askPeriod(nextOvertime)}]:[]),
     ]:[{id:'ot',label:t('live.overtime'),onPress:()=>askPeriod(nextOvertime)}]),
-    {id:'pause',label:t('live.pause'),active:match.status==='HALF_TIME',onPress:()=>askPhase('HALF_TIME')},
+    ...(halves?[]:[breakButton]),
     {id:'end',label:t('live.end'),active:match.status==='FULL_TIME',onPress:()=>askPhase('FULL_TIME')},
   ]:[];
 
@@ -167,25 +202,36 @@ export function MatchScreen({controller:c,onConnect}) {
     {!c.canCall?<EmptyState title={t('connection.title')} message={t('connection.intro')} actionLabel={t('connection.connect')} onAction={onConnect}/>
       :!match?<EmptyState title={t('match.noMatch')} message={t('match.chooseHint')} actionLabel={t('match.choose')} onAction={()=>open('matches')}/>
       :<>
-        <View style={local.matchHeading}><View style={{flex:1,gap:5}}><Text style={local.eyebrow}>{t(`sport.${profile.id}`)} · {inPrematch?t('status.PREMATCH'):periodName(period)}</Text><Text style={s.muted}>{t(`status.${match.status||'SETUP'}`)}</Text></View>
-          <Pressable onPress={()=>open('matches')} accessibilityRole="button" accessibilityLabel={t('match.change')} style={local.headerAction}><Text style={{color:colors.accent,fontSize:20}}>⇄</Text></Pressable></View>
         <View style={local.scoreboard}>
-          <View style={local.clockBlock}>
-            {profile.timer==='none'?<Text style={local.clock}>—</Text>
-              :<GameClock profile={profile} match={match} snapshot={snapshot} limitMs={c.clockLimitMs} style={[local.clock,{color:clockColor}]}/>}
-            <Text style={local.clockState}>{t(profile.timer==='none'?'match.noTimer':running?'match.running':'match.paused')}{snapshot?.addedTimeMinutes>0?` · +${snapshot.addedTimeMinutes}′`:''}</Text>
-            {periodEnded&&!running&&<Text style={local.ended}>{t('live.periodEnded')}</Text>}
+          <View style={local.topRow}>
+            <Text style={local.phase} numberOfLines={1}>{phaseLabel}</Text>
+            <Text style={local.sport} numberOfLines={1}>{t(`sport.${profile.id}`)}</Text>
+            <IconButton icon="swap-horizontal" label={t('match.change')} onPress={()=>open('matches')} color={colors.accent} style={local.change}/>
           </View>
+          {profile.timer!=='none'&&<View style={local.clockRow}>
+            <View style={{flex:1}}>
+              <GameClock profile={profile} match={match} snapshot={snapshot} limitMs={c.clockLimitMs} style={[local.clock,narrow&&{fontSize:44},{color:clockColor}]}/>
+              <Text style={local.clockState}>{t(running?'match.running':'match.paused')}{snapshot?.addedTimeMinutes>0?` · +${snapshot.addedTimeMinutes}′`:''}</Text>
+            </View>
+            <Pressable accessibilityRole="button" accessibilityLabel={t(running?'match.pause':'match.start')} accessibilityState={{disabled:disabled||(!running&&periodEnded)}} disabled={disabled||(!running&&periodEnded)}
+              onPress={()=>c.sendCommand({type:running?'timer:pause':'timer:start'})}
+              style={({pressed})=>[local.clockButton,running&&local.clockButtonRunning,(disabled||(!running&&periodEnded))&&local.disabled,pressed&&{opacity:.7}]}>
+              <Icon name={running?'pause':'play'} size={30} color={running?colors.warning:colors.bg}/>
+              <Text style={[local.clockButtonText,running&&{color:colors.warning}]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{t(running?'live.clockStop':'live.clockStart')}</Text>
+            </Pressable>
+          </View>}
+          {profile.timer!=='none'&&periodEnded&&!running&&<Text style={local.ended}>{t('live.periodEnded')}</Text>}
           <View style={local.scoreRow}>{SIDES.map((teamSide,index)=><View key={teamSide} style={[local.scoreSide,index===1&&local.awaySide]}>
-            <Text style={local.teamHint}>{t(`common.${teamSide}`)}</Text><Text style={local.teamName}>{teamName(teamSide)}</Text><Text style={local.score}>{Number(match[`${teamSide}Score`]||0)}</Text>
+            <Text style={local.teamName} numberOfLines={2}>{teamName(teamSide)}</Text><Text style={local.score}>{Number(match[`${teamSide}Score`]||0)}</Text>
             <View style={local.pointButtons}>{profile.increments.map(points=><Pressable key={points} accessibilityRole="button" accessibilityLabel={`${teamName(teamSide)} +${points}`} accessibilityState={{disabled:!canOperate}}
               disabled={!canOperate} style={({pressed})=>[local.point,!canOperate&&local.disabled,pressed&&{opacity:.7}]}
               onPress={()=>profile.score==='Goal'?open('goal',teamSide):c.sendCommand({type:'score:adjust',side:teamSide,delta:points})}>
-              <Text style={local.pointValue}>+{points}</Text>{profile.increments.length===1&&<Text style={local.pointLabel}>{t(profile.score==='Goal'?'match.goal':'match.points')}</Text>}</Pressable>)}</View>
+              {!!GOAL_ICONS[profile.id]&&<Icon name={GOAL_ICONS[profile.id]} size={20} color={colors.accent}/>}
+              <Text style={GOAL_ICONS[profile.id]?local.goalLabel:local.pointValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{GOAL_ICONS[profile.id]?t('match.goal'):`+${points}`}</Text></Pressable>)}</View>
           </View>)}</View>
-          {profile.timer!=='none'&&<Button label={t(running?'match.pause':'match.start')} disabled={disabled||(!running&&periodEnded)} onPress={()=>c.sendCommand({type:running?'timer:pause':'timer:start'})} style={{margin:16}}/>}
         </View>
 
+        {shootout&&<ShootoutCard shootout={shootout} sport={profile.id} status={match.status} displayMode={snapshot?.mode} teamName={teamName} disabled={disabled} sendCommand={c.sendCommand}/>}
         {breakLeft>0&&<View style={[local.banner,local.breakBanner]}>
           <Text style={[local.bannerLabel,{color:colors.accent}]}>{t('live.breakRunning')}</Text>
           <LiveCountdown snapshot={snapshot} running={!!snapshot?.breakRunning} read={computeBreakSeconds} limitMs={c.clockLimitMs} style={[local.bannerClock,{color:colors.accent}]}/>
@@ -209,6 +255,13 @@ export function MatchScreen({controller:c,onConnect}) {
           <View style={s.row}>{profile.shot.map(seconds=><Button key={seconds} label={t('match.resetShot',{seconds})} variant="secondary" disabled={disabled} style={{flex:1}} onPress={()=>c.sendCommand({type:'shotclock:reset',seconds})}/>)}</View>
           <Text style={s.muted}>{t('live.shotHint')}</Text>
         </Card>}
+
+        <View style={local.actionGrid}>{actions.map(([id,key,icon])=><Tile key={id} icon={icon} label={t(key)} basis={actionBasis} disabled={!canOperate} onPress={()=>open(id)}/>)}</View>
+
+        <Card style={local.periodCard}>
+          <View style={local.periodGrid}>{periodButtons.map(item=><PeriodButton key={item.id} label={item.label} active={item.active} disabled={disabled||item.disabled} basis={halves?'30%':'22%'} onPress={item.onPress}/>)}</View>
+          {match.status==='HALF_TIME'&&(profile.hasSets||profile.id==='BASKETBALL')&&<Button label={t('live.resume')} disabled={disabled} onPress={()=>c.sendCommand({type:'sport:resumePlay'})}/>}
+        </Card>
 
         {(timeoutLimit>0||statLabel||profile.hasSets)&&<Card>
           {timeoutLimit>0&&<View style={{gap:10}}>
@@ -272,15 +325,12 @@ export function MatchScreen({controller:c,onConnect}) {
           })}
         </Card>}
 
-        <Card title={t('match.period')}>
-          <View style={local.periodGrid}>{periodButtons.map(item=><PeriodButton key={item.id} label={item.label} active={item.active} disabled={disabled||item.disabled} onPress={item.onPress}/>)}</View>
-          {match.status==='HALF_TIME'&&(profile.hasSets||profile.id==='BASKETBALL')&&<Button label={t('live.resume')} disabled={disabled} onPress={()=>c.sendCommand({type:'sport:resumePlay'})}/>}
-        </Card>
 
-        <View style={local.actionGrid}>{[
-          ['sub','match.sub'],['card','match.card'],['clock','match.advanced'],['phase','match.phase'],['score','match.scoreCorrection'],
-        ].filter(([id])=>(id!=='clock'||profile.timer!=='none')&&(id!=='card'||profile.cards.length>0)).map(([id,key])=><Pressable key={id} accessibilityRole="button" accessibilityLabel={t(key)} onPress={()=>open(id)} style={({pressed})=>[local.action,pressed&&{backgroundColor:colors.panelRaised}]}>
-          <Text style={local.actionLabel}>{t(key)}</Text></Pressable>)}</View>
+        <Pressable accessibilityRole="button" accessibilityLabel={`${t('live.onScreen')}: ${displayMode}`} onPress={onDisplay} style={({pressed})=>[local.screenStrip,pressed&&{opacity:.7}]}>
+          <Icon name="monitor" color={snapshot?.mode==='BLACKOUT'?colors.danger:colors.accent}/>
+          <View style={{flex:1}}><Text style={local.stripLabel}>{t('live.onScreen')}</Text><Text style={[local.stripValue,snapshot?.mode==='BLACKOUT'&&{color:colors.danger}]} numberOfLines={1}>{displayMode}</Text></View>
+          <Icon name="chevron-right" color={colors.muted}/>
+        </Pressable>
       </>}
 
     <Sheet visible={!!confirm} title={confirm?.title} closeLabel={t('common.cancel')} onClose={()=>setConfirm(null)}>
@@ -304,10 +354,10 @@ export function MatchScreen({controller:c,onConnect}) {
     </Sheet>
     <Sheet visible={sheet==='card'} title={t('match.card')} closeLabel={t('common.close')} onClose={()=>setSheet(null)}
       footer={<>
-        <View style={s.row}>{profile.cards.map(value=><Chip key={value} selected={cardColor===value} onPress={()=>setCardColor(value)} label={t(CARD_LABELS[value])}/>)}</View>
+        <View style={s.row}>{profile.cards.map(value=><Chip key={value} selected={cardColor===value} onPress={()=>setCardColor(value)} label={t(CARD_LABELS[value])} swatch={CARD_COLORS[value]} style={{flexGrow:1}}/>)}</View>
         <Button label={t('match.confirmCard')} disabled={disabled||!player||!profile.cards.includes(cardColor)} loading={c.busy} onPress={()=>command({type:'card:trigger',teamId:team.id,playerId:player,color:cardColor})}/>
       </>}>
-      {sideSelector}<PlayerPicker players={players} selected={player} onSelect={setPlayer}/>
+      {sideSelector}<PlayerPicker players={allPlayers} selected={player} onSelect={setPlayer}/>
     </Sheet>
     <Sheet visible={sheet==='sub'} title={t('match.sub')} closeLabel={t('common.close')} onClose={()=>setSheet(null)}
       footer={<Button label={t('match.confirmSub')} disabled={disabled||!player||!playerIn||player===playerIn} loading={c.busy} onPress={()=>command({type:'sub:trigger',teamId:team.id,playerOutId:player,playerInId:playerIn})}/>}>
@@ -318,6 +368,8 @@ export function MatchScreen({controller:c,onConnect}) {
       <PlayerPicker players={bench} selected={playerIn} excluded={player} onSelect={setPlayerIn} label={t('match.playerIn')} collapse/>
       {!bench.length&&<Text style={s.muted}>{t('match.noBench')}</Text>}
     </Sheet>
+    <UndoSheet visible={sheet==='undo'} match={match} profile={profile} teamName={teamName} periodShort={periodShort} disabled={disabled} busy={c.busy} onUndo={eventId=>command({type:'event:undo',eventId})} onClose={()=>setSheet(null)}/>
+    <ShootoutStartSheet visible={sheet==='shootout'} sport={profile.id} teamName={teamName} disabled={disabled} busy={c.busy} onStart={startShootout} onClose={()=>setSheet(null)}/>
     <Sheet visible={sheet==='clock'} title={t('match.advanced')} subtitle={match?`${periodName(period)} · ${formatSportClock(profile,gameClock)}`:undefined} closeLabel={t('common.close')} onClose={()=>setSheet(null)}>
       <Field label={t('clock.set')} placeholder={t('clock.setHint')} value={clockDraft} onChangeText={value=>{setClockDraft(value);setClockError('');}} error={clockError||undefined}
         keyboardType="number-pad" autoCorrect={false} maxLength={6}/>
@@ -326,28 +378,37 @@ export function MatchScreen({controller:c,onConnect}) {
       <Text style={s.muted}>{t('clock.adjustHint')}</Text>
       <View style={local.stepGrid}>{CLOCK_STEPS.map(step=><Button key={step} label={stepLabel(step)} variant="secondary" disabled={disabled} style={local.clockStep}
         onPress={()=>c.sendCommand({type:'timer:adjust',deltaSec:clockAdjustDelta(profile,step)})}/>)}</View>
-      {profile.injuryTime&&<><RevealField label={t('match.added')} value={added} placeholder={String(snapshot?.addedTimeMinutes||0)} onChangeText={setAdded} keyboardType="number-pad" maxLength={2}/>
-        <Button label={t('common.save')} disabled={disabled||!/^\d{1,2}$/.test(added)||Number(added)>30} onPress={()=>command({type:'timer:setAddedTime',minutes:Number(added)})}/></>}
       <ConfirmButton label={t('match.resetClock')} title={t('match.resetClock')} message={t('match.resetBody')} cancelLabel={t('common.cancel')} confirmLabel={t('common.confirm')} disabled={disabled}
         onConfirm={()=>command({type:'timer:set',seconds:periodStartElapsedSec(profile,match,period)})}/>
     </Sheet>
-    <Sheet visible={sheet==='phase'} title={t('match.phase')} closeLabel={t('common.close')} onClose={()=>setSheet(null)}>
-      <View style={s.row}>{PHASES.map(value=><Chip key={value} label={t(`status.${value}`)} selected={phase===value} onPress={()=>setPhase(value)}/>)}</View>
-      <Button label={t('common.confirm')} disabled={disabled||phase===match?.status} onPress={()=>command({type:'match:setStatus',status:phase})}/>
+    <Sheet visible={sheet==='added'} title={t('live.added')} subtitle={t('live.addedHint')} closeLabel={t('common.close')} onClose={()=>setSheet(null)}>
+      <View style={local.addedGrid}>{ADDED_MINUTES.map(minutes=><Chip key={minutes} label={`+${minutes}′`} selected={snapshot?.addedTimeMinutes===minutes} disabled={disabled} style={local.addedChip} onPress={()=>command({type:'timer:setAddedTime',minutes})}/>)}</View>
+      <RevealField label={t('match.added')} value={added} placeholder={String(snapshot?.addedTimeMinutes||0)} onChangeText={setAdded} keyboardType="number-pad" maxLength={2}/>
+      <Button label={t('common.save')} disabled={disabled||!/^\d{1,2}$/.test(added)||Number(added)>30} onPress={()=>command({type:'timer:setAddedTime',minutes:Number(added)})}/>
+      <Button label={t('live.addedClear')} variant="secondary" disabled={disabled||!(snapshot?.addedTimeMinutes>0)} onPress={()=>command({type:'timer:setAddedTime',minutes:0})}/>
+    </Sheet>
+    <Sheet visible={sheet==='phase'} title={t('match.phase')} subtitle={t('live.phaseHint')} closeLabel={t('common.close')} onClose={()=>setSheet(null)}
+      footer={<Button label={t('common.confirm')} disabled={disabled||phase===match?.status} onPress={()=>command({type:'match:setStatus',status:phase})}/>}>
+      <View style={s.row}>{PHASES.map(value=><Chip key={value} label={t(`status.${value}`)} selected={phase===value} onPress={()=>setPhase(value)} style={{flexBasis:'46%',flexGrow:1}}/>)}</View>
     </Sheet>
     <Sheet visible={sheet==='score'} title={t('match.scoreCorrection')} closeLabel={t('common.close')} onClose={()=>setSheet(null)}>
-      {SIDES.map(teamSide=><Card key={teamSide} title={`${teamName(teamSide)} · ${match?.[`${teamSide}Score`]||0}`}><View style={s.row}>{[-1,1].map(delta=><Button key={delta} label={delta>0?'+1':'−1'} variant="secondary" style={{flex:1}} disabled={disabled||(delta<0&&!match?.[`${teamSide}Score`])} onPress={()=>c.sendCommand({type:'score:adjust',side:teamSide,delta})}/>)}</View></Card>)}
+      {SIDES.map(teamSide=><Counter key={teamSide} label={teamName(teamSide)} name={teamName(teamSide)} value={Number(match?.[`${teamSide}Score`]||0)} disabled={disabled}
+        onAdjust={delta=>c.sendCommand({type:'score:adjust',side:teamSide,delta})}/>)}
     </Sheet>
   </>;
 }
 const local=StyleSheet.create({
-  matchHeading:{flexDirection:'row',alignItems:'center',gap:14},eyebrow:{color:colors.accent,fontSize:13,fontWeight:'700'},headerAction:{width:46,height:46,borderRadius:14,backgroundColor:colors.panel,alignItems:'center',justifyContent:'center'},
-  scoreboard:{backgroundColor:colors.panel,borderRadius:24,borderWidth:1,borderColor:colors.line,overflow:'hidden'},clockBlock:{alignItems:'center',paddingTop:18,paddingBottom:20,gap:3,paddingHorizontal:12},
-  clock:{color:colors.text,fontSize:60,fontWeight:'700',fontVariant:['tabular-nums'],letterSpacing:-2},clockState:{color:colors.muted,fontSize:13},ended:{color:colors.danger,fontSize:13,fontWeight:'600',textAlign:'center',marginTop:4},
+  scoreboard:{backgroundColor:colors.panel,borderRadius:20,borderWidth:1,borderColor:colors.line,overflow:'hidden'},
+  topRow:{flexDirection:'row',alignItems:'center',gap:10,paddingLeft:16,paddingRight:8,paddingTop:8},phase:{color:colors.accent,fontSize:15,fontWeight:'700',flexShrink:1},sport:{color:colors.muted,fontSize:13,flex:1},change:{width:44,height:44,borderWidth:0,backgroundColor:'transparent'},
+  clockRow:{flexDirection:'row',alignItems:'center',gap:12,paddingLeft:16,paddingRight:14,paddingBottom:14},
+  clock:{color:colors.text,fontSize:58,lineHeight:64,fontWeight:'700',fontVariant:['tabular-nums'],letterSpacing:-2},clockState:{color:colors.muted,fontSize:13},ended:{color:colors.danger,fontSize:13,fontWeight:'600',textAlign:'center',paddingHorizontal:14,paddingBottom:12},
+  clockButton:{width:112,minHeight:76,borderRadius:16,backgroundColor:colors.accent,alignItems:'center',justifyContent:'center',gap:2,paddingHorizontal:8},clockButtonRunning:{backgroundColor:'#2d241c',borderWidth:1,borderColor:'#6b5230'},clockButtonText:{color:colors.bg,fontSize:14,fontWeight:'700'},
   scoreRow:{flexDirection:'row',borderTopWidth:1,borderTopColor:colors.line},
-  scoreSide:{flex:1,alignItems:'center',padding:14,gap:5,backgroundColor:'#102331'},awaySide:{borderLeftWidth:1,borderLeftColor:colors.line,backgroundColor:'#191f35'},teamHint:{color:colors.muted,fontSize:12},
-  teamName:{color:colors.text,fontSize:16,fontWeight:'600',textAlign:'center',minHeight:42},score:{color:colors.text,fontSize:65,fontWeight:'700',fontVariant:['tabular-nums'],lineHeight:78},pointButtons:{flexDirection:'row',gap:6,alignSelf:'stretch'},
-  point:{flex:1,minHeight:56,alignItems:'center',justifyContent:'center',backgroundColor:'#23475b',borderRadius:12,paddingHorizontal:4},pointValue:{color:colors.accent,fontSize:24,fontWeight:'700'},pointLabel:{color:colors.text,fontSize:12},
+  scoreSide:{flex:1,alignItems:'center',padding:12,gap:4,backgroundColor:'#102331'},awaySide:{borderLeftWidth:1,borderLeftColor:colors.line,backgroundColor:'#191f35'},
+  teamName:{color:colors.text,fontSize:14,lineHeight:19,fontWeight:'600',textAlign:'center',minHeight:38,textAlignVertical:'center'},score:{color:colors.text,fontSize:56,fontWeight:'700',fontVariant:['tabular-nums'],lineHeight:64},pointButtons:{flexDirection:'row',gap:6,alignSelf:'stretch'},
+  point:{flex:1,minHeight:52,flexDirection:'row',gap:7,alignItems:'center',justifyContent:'center',backgroundColor:'#23475b',borderRadius:12,paddingHorizontal:6},pointValue:{color:colors.accent,fontSize:22,fontWeight:'700'},goalLabel:{color:colors.text,fontSize:15,fontWeight:'700',flexShrink:1},
+  screenStrip:{flexDirection:'row',alignItems:'center',gap:12,minHeight:58,paddingVertical:8,paddingHorizontal:14,borderRadius:16,borderWidth:1,borderColor:colors.line,backgroundColor:colors.panel},stripLabel:{color:colors.muted,fontSize:12},stripValue:{color:colors.text,fontSize:15,fontWeight:'700'},
+  addedGrid:{flexDirection:'row',flexWrap:'wrap',gap:8},addedChip:{flexBasis:'22%',flexGrow:1,minHeight:54},
   disabled:{opacity:.35},
   banner:{flexDirection:'row',alignItems:'center',gap:12,padding:14,borderRadius:18,borderWidth:1},breakBanner:{backgroundColor:'#0d2b36',borderColor:'#1f5f73'},timeoutBanner:{backgroundColor:'#2d241c',borderColor:'#6b5230'},
   bannerLabel:{fontSize:12,fontWeight:'700',letterSpacing:1,textTransform:'uppercase',flex:1},bannerClock:{fontSize:30,fontWeight:'800',fontVariant:['tabular-nums']},
@@ -357,9 +418,8 @@ const local=StyleSheet.create({
   step:{width:46,height:46,borderRadius:12,borderWidth:1,borderColor:colors.line,backgroundColor:colors.bg,alignItems:'center',justifyContent:'center'},stepText:{color:colors.text,fontSize:22,fontWeight:'700'},
   counter:{minWidth:54,alignItems:'center'},count:{color:colors.text,fontSize:26,fontWeight:'800',fontVariant:['tabular-nums'],minWidth:44,textAlign:'center'},countMax:{color:colors.muted,fontSize:14,fontWeight:'600'},
   tag:{color:colors.danger,fontSize:10,fontWeight:'800',letterSpacing:1},late:{color:colors.warning,fontSize:12},
-  periodGrid:{flexDirection:'row',flexWrap:'wrap',gap:8},period:{flexGrow:1,flexBasis:'22%',minHeight:48,borderRadius:12,borderWidth:1,borderColor:colors.line,backgroundColor:colors.bg,alignItems:'center',justifyContent:'center',paddingHorizontal:6},
+  periodCard:{padding:10},periodGrid:{flexDirection:'row',flexWrap:'wrap',gap:8},period:{flexGrow:1,minHeight:48,borderRadius:12,borderWidth:1,borderColor:colors.line,backgroundColor:colors.bg,alignItems:'center',justifyContent:'center',paddingHorizontal:6},
   periodActive:{backgroundColor:colors.accent,borderColor:colors.accent},periodText:{color:colors.text,fontSize:14,fontWeight:'700'},
   stepGrid:{flexDirection:'row',flexWrap:'wrap',gap:8},clockStep:{flexGrow:1,flexBasis:'30%',paddingHorizontal:8},
-  actionGrid:{flexDirection:'row',flexWrap:'wrap',gap:10},action:{width:'48%',flexGrow:1,backgroundColor:colors.panel,borderWidth:1,borderColor:colors.line,borderRadius:17,padding:16,gap:12,minHeight:94},actionLabel:{color:colors.text,fontSize:15,fontWeight:'600'},
-  player:{flexDirection:'row',gap:12,padding:12,minHeight:58,alignItems:'center',borderRadius:12,borderWidth:1,borderColor:colors.line,backgroundColor:colors.bg},selected:{borderColor:colors.accent,backgroundColor:'#10313c'},shirt:{color:colors.accent,fontSize:20,fontWeight:'700',minWidth:48},
+  actionGrid:{flexDirection:'row',flexWrap:'wrap',gap:8},
 });

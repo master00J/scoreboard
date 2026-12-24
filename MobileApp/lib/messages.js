@@ -1,6 +1,6 @@
 const rows = {
   'nav.match': ['Wedstrijd','Match','Match','Partita','Spiel'],
-  'nav.setup': ['Setup','Setup','Préparation','Setup','Vorbereitung'],
+  'nav.setup': ['Voorbereiden','Setup','Préparation','Setup','Vorbereitung'],
   'nav.media': ['Media','Media','Médias','Media','Medien'],
   'nav.display': ['Scherm','Display','Écran','Schermo','Bildschirm'],
   'nav.connection': ['Koppeling','Connect','Connexion','Connessione','Kopplung'],
@@ -21,6 +21,7 @@ const rows = {
   'connection.scan': ['Scan desktop-QR','Scan desktop QR','Scanner le QR du PC','Scansiona QR del PC','Desktop-QR scannen'],
   'connection.paste': ['Of plak de koppelcode','Or paste the pairing code','Ou collez le code de connexion','Oppure incolla il codice di associazione','Oder fügen Sie den Koppelcode ein'],
   'connection.useCode': ['Gebruik code','Use code','Utiliser le code','Usa il codice','Code verwenden'],
+  'connection.other': ['Andere pc koppelen','Connect another PC','Connecter un autre PC','Collega un altro PC','Anderen PC koppeln'],
   'connection.manual': ['Handmatig verbinden','Connect manually','Connexion manuelle','Connessione manuale','Manuell verbinden'],
   'connection.local': ['Lokaal netwerk','Local network','Réseau local','Rete locale','Lokales Netzwerk'],
   'connection.cloud': ['Via internet','Over the internet','Via Internet','Via Internet','Über das Internet'],
@@ -34,6 +35,7 @@ const rows = {
   'connection.role': ['Toegang','Access','Accès','Accesso','Zugang'],
   'connection.connect': ['Verbind met desktop','Connect to desktop','Se connecter au PC','Collega al desktop','Mit Desktop verbinden'],
   'connection.disconnect': ['Verbinding verbreken','Disconnect','Déconnecter','Disconnetti','Verbindung trennen'],
+  'connection.privacy': ['Privacyverklaring','Privacy policy','Politique de confidentialité','Informativa sulla privacy','Datenschutzerklärung'],
   'connection.disconnectBody': ['De wedstrijd blijft draaien op de desktop. Je kunt dit toestel later opnieuw koppelen.','The match keeps running on the desktop. You can reconnect this device later.','Le match continue sur le PC. Vous pourrez reconnecter cet appareil plus tard.','La partita continua sul desktop. Puoi ricollegare questo dispositivo in seguito.','Das Spiel läuft auf dem Desktop weiter. Sie können dieses Gerät später erneut koppeln.'],
   'connection.ready': ['Koppelcode overgenomen. Verbinding maken…','Pairing code applied. Connecting…','Code repris. Connexion…','Codice applicato. Connessione…','Koppelcode übernommen. Verbindung wird hergestellt…'],
   'connection.reconnect': ['Opnieuw koppelen','Reconnect','Reconnecter','Ricollega','Erneut koppeln'],

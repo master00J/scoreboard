@@ -1,9 +1,11 @@
 import { useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { Button, Card, Chip, ConfirmButton, RevealField, Sheet, sharedStyles as s } from '../components/ui';
+import { Linking, StyleSheet, Text, View } from 'react-native';
+import { Button, Card, Chip, ConfirmButton, Icon, RevealField, Sheet, sharedStyles as s } from '../components/ui';
 import { colors } from '../lib/theme';
 import { locales, useI18n } from '../lib/i18n';
 
+/** Google Play vraagt de privacyverklaring ook in de app zelf. */
+const PRIVACY_URL = 'https://arenacue.be/privacy';
 const LANGUAGE_LABELS = { nl: 'Nederlands', en: 'English', fr: 'Français', it: 'Italiano', de: 'Deutsch' };
 
 function ScannerPane({ onCode, onCancel }) {
@@ -17,7 +19,10 @@ export function ConnectionScreen({ controller:c, onConnected }) {
   const [code,setCode]=useState('');
   const [scanner,setScanner]=useState(false);
   const scanned=useRef(false);
+  const [other,setOther]=useState(false);
   const cfg=c.config;
+  // Is het toestel al gekoppeld, dan staan de koppelvelden niet in de weg.
+  const pairing=!c.canCall||other;
   async function apply(value) {
     setCode('');
     const ok=await c.connectWithCode(value);
@@ -29,13 +34,13 @@ export function ConnectionScreen({ controller:c, onConnected }) {
     c.updateConfig({connectionMode,baseUrl:connectionMode==='cloud'?'https://arenacue.be':'',pairingCode:'',cloudPairToken:'',operatorPin:'',venueId:''});
   }
   return <>
-    <View style={local.intro}>
-      <View style={local.icon}><Text style={{color:colors.accent,fontSize:28}}>▣</Text></View>
+    {!c.canCall && <View style={local.intro}>
+      <View style={local.icon}><Icon name="qrcode-scan" size={30} color={colors.accent}/></View>
       <Text accessibilityRole="header" style={local.title}>{t('connection.title')}</Text>
       <Text style={s.muted}>{t('connection.intro')}</Text>
-    </View>
+    </View>}
     {c.canCall && <Card title={t(`connection.${c.state}`)} subtitle={`${cfg.baseUrl} · ${t(`common.${c.role}`)}`}>
-      <Button label={t('connection.retry')} variant="secondary" onPress={()=>c.refresh(true)} loading={c.refreshing}/>
+      <Button icon="refresh" label={t(c.connected?'common.refresh':'connection.retry')} variant="secondary" onPress={()=>c.refresh(true)} loading={c.refreshing}/>
       <ConfirmButton label={t('connection.disconnect')} title={t('connection.disconnect')} message={t('connection.disconnectBody')}
         confirmLabel={t('common.confirm')} cancelLabel={t('common.cancel')} onConfirm={c.disconnect}/>
     </Card>}
@@ -43,8 +48,9 @@ export function ConnectionScreen({ controller:c, onConnected }) {
       <Text style={s.muted}>{t('connection.savedHint')}</Text>
       <Button label={t('connection.reconnect')} loading={c.authenticating} onPress={async()=>{if(await c.authenticate())onConnected();}}/>
     </Card>}
-    <Card>
-      <Button label={t('connection.scan')} onPress={()=>{scanned.current=false;setScanner(true);}} disabled={c.authenticating}/>
+    {c.canCall && <Button icon="link-variant" label={t('connection.other')} variant="secondary" onPress={()=>setOther(value=>!value)}/>}
+    {pairing && <><Card>
+      <Button icon="qrcode-scan" label={t('connection.scan')} onPress={()=>{scanned.current=false;setScanner(true);}} disabled={c.authenticating}/>
       <RevealField label={t('connection.paste')} placeholder="ACPAIR:…" value={code} onChangeText={setCode} autoCapitalize="none" autoCorrect={false} multiline/>
       <Button label={t('connection.useCode')} variant="secondary" loading={c.authenticating} disabled={!code.trim()||c.authenticating} onPress={()=>apply(code)}/>
     </Card>
@@ -61,7 +67,9 @@ export function ConnectionScreen({ controller:c, onConnected }) {
       {cfg.role==='operator' && (!c.isCloud||!cfg.cloudPairToken) && <RevealField label={t('connection.pin')} value={cfg.operatorPin} onChangeText={operatorPin=>c.updateConfig({operatorPin})} secureTextEntry keyboardType="number-pad" maxLength={12} editable={!c.authenticating}/>}
       <Button label={t('connection.connect')} loading={c.authenticating} disabled={!cfg.baseUrl.trim()} onPress={async()=>{if(await c.authenticate())onConnected();}}/>
     </Card>}
+    </>}
     <Card title={t('common.language')}><View style={s.row}>{locales.map((value)=><Chip key={value} label={LANGUAGE_LABELS[value]} selected={locale===value} onPress={()=>setLocale(value)}/>)}</View></Card>
+    <Button icon="shield-lock-outline" label={t('connection.privacy')} variant="ghost" onPress={()=>void Linking.openURL(PRIVACY_URL).catch(()=>c.onStatus(PRIVACY_URL))}/>
     <Sheet visible={scanner} title={t('connection.scan')} subtitle={t('connection.scanHint')} closeLabel={t('common.close')} onClose={()=>setScanner(false)}>
       {scanner && <ScannerPane onCancel={()=>setScanner(false)} onCode={(data)=>{
         if(scanned.current)return;scanned.current=true;setScanner(false);void apply(data);
@@ -69,4 +77,4 @@ export function ConnectionScreen({ controller:c, onConnected }) {
     </Sheet>
   </>;
 }
-const local=StyleSheet.create({intro:{gap:12,paddingVertical:8},icon:{width:64,height:64,borderRadius:19,backgroundColor:'#103440',alignItems:'center',justifyContent:'center'},title:{color:colors.text,fontSize:31,fontWeight:'700',letterSpacing:-.8,lineHeight:37}});
+const local=StyleSheet.create({intro:{gap:12,paddingVertical:8},icon:{width:64,height:64,borderRadius:19,backgroundColor:'#103440',alignItems:'center',justifyContent:'center'},title:{color:colors.text,fontSize:26,fontWeight:'700',letterSpacing:-.6,lineHeight:32}});
