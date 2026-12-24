@@ -51,7 +51,7 @@ function Shell() {
   // Foutcodes van de desktop geven sport/kleur als code mee; hier in de UI-taal zetten.
   const noticeValues=c.notice?.values&&Object.fromEntries(Object.entries(c.notice.values).map(([key,value])=>[key,
     key==='sport'?t(`sport.${sportProfile(value).id}`):key==='color'?t(`color.${value}`):value]));
-  const props={canCall:c.canCall,canMutate:c.canMutate,isCloud:c.isCloud,baseUrl:c.config.baseUrl,sessionToken:c.sessionToken,
+  const props={canCall:c.canCall,canMutate:c.canMutate,role:c.role,isCloud:c.isCloud,baseUrl:c.config.baseUrl,sessionToken:c.sessionToken,
     callBridge:c.callBridge,sendCommand:c.sendCommand,snapshot:c.snapshot,activeMatchDetails:c.activeMatchDetails,onStatus:c.onStatus};
   if(!c.hydrated)return <SafeAreaView style={s.loading}><ActivityIndicator size="large" color={colors.accent}/><Text style={s.muted}>{t('common.loading')}</Text></SafeAreaView>;
   return <SafeAreaView style={s.safe} edges={['top','left','right','bottom']}>

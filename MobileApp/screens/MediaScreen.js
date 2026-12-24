@@ -10,7 +10,7 @@ const BUDGETS = ['prematchSeconds', 'matchFirstHalfSeconds', 'halftimeSeconds', 
 const TYPE_ICONS = { VIDEO: 'video-outline', IMAGE: 'image-outline', AUDIO: 'music-note' };
 const seconds = (value) => typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0;
 
-export function MediaScreen({ canCall, canMutate, isCloud, baseUrl, sessionToken, callBridge, sendCommand, snapshot, onStatus }) {
+export function MediaScreen({ canCall, canMutate, role, isCloud, baseUrl, sessionToken, callBridge, sendCommand, snapshot, onStatus }) {
   const { t } = useI18n();
   const copy = useRef(t); copy.current = t;
   const status = useRef(onStatus); status.current = onStatus;
@@ -130,7 +130,7 @@ export function MediaScreen({ canCall, canMutate, isCloud, baseUrl, sessionToken
   };
   return <>
     <ScreenHead title={t('media.title')}><IconButton icon="refresh" label={t('media.refresh')} onPress={reload} loading={busy}/></ScreenHead>
-    {!canMutate && <Text style={s.muted}>{t('media.viewer')}</Text>}
+    {role === 'viewer' && <Text style={s.muted}>{t('media.viewer')}</Text>}
     {loadError && <Text accessibilityLiveRegion="polite" style={{ color: colors.danger }}>{t('media.loadError')}</Text>}
     {clipOn && <View style={local.now}><View style={{ gap: 3 }}><Text style={s.muted}>{t('media.onScreen')}</Text>{!!clip && <Text style={s.title}>{clip.title}</Text>}</View>
       <Button icon="scoreboard-outline" label={t('media.stop')} disabled={disabled} onPress={() => show(displayModeCommand(liveDisplayMode(snapshot)))}/></View>}

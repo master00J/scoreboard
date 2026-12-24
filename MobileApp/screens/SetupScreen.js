@@ -57,7 +57,7 @@ function parseLocalDate(value) {
   return date.toISOString();
 }
 
-export function SetupScreen({ canCall, canMutate, isCloud, baseUrl, sessionToken, callBridge, onStatus }) {
+export function SetupScreen({ canCall, canMutate, role, isCloud, baseUrl, sessionToken, callBridge, onStatus }) {
   const { t, locale } = useI18n();
   const copy = useRef(t); copy.current = t;
   const status = useRef(onStatus); status.current = onStatus;
@@ -182,7 +182,7 @@ export function SetupScreen({ canCall, canMutate, isCloud, baseUrl, sessionToken
   const sheetTitle = sheet ? t('setup.' + (sheet.kind === 'team' ? sheet.entity ? 'editTeam' : 'addTeam' : sheet.kind === 'player' ? sheet.entity ? 'editPlayer' : 'addPlayer' : sheet.entity ? 'editMatch' : 'addMatch')) : '';
   return <>
     <ScreenHead title={t('setup.title')}><IconButton icon="refresh" label={t('setup.refresh')} onPress={reload} loading={busy}/></ScreenHead>
-    {!canMutate && <Text style={s.muted}>{t('setup.viewer')}</Text>}
+    {role === 'viewer' && <Text style={s.muted}>{t('setup.viewer')}</Text>}
     {loadError && <Text accessibilityLiveRegion="polite" style={{ color: colors.danger }}>{t('setup.loadError')}</Text>}
     <Segments value={part} onChange={setPart} items={[{ id: 'matches', label: t('setup.tabMatches') }, { id: 'teams', label: t('setup.tabTeams') }, { id: 'options', label: t('setup.tabOptions') }]}/>
     {part === 'matches' && <>
